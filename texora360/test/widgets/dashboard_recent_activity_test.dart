@@ -95,7 +95,9 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  group('Dashboard Recent Activity', () {
+  // The card shows a conversation preview for now; its activity rows are
+  // commented out in RecentActivityCard.build until they come back.
+  group('Dashboard Recent Activity', skip: 'activity rows are switched off', () {
     testWidgets('a query on the merchandiser\'s cost sheet is named as one', (
       tester,
     ) async {

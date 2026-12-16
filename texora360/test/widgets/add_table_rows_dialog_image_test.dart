@@ -30,7 +30,7 @@ void main() {
   testWidgets('the upload cell renders and nothing overflows', (tester) async {
     await pump(tester);
     expect(find.text('Upload Art Work'), findsOneWidget); // column header
-    expect(find.text('Upload'), findsOneWidget); // the empty cell's label
+    expect(find.text('Upload art work'), findsOneWidget); // the empty cell
     expect(tester.takeException(), isNull);
   });
 
@@ -40,13 +40,16 @@ void main() {
     final cell = tester.getRect(
       find
           .ancestor(
-            of: find.byIcon(Icons.upload_file_outlined),
-            matching: find.byType(SizedBox),
+            of: find.byIcon(Icons.add_photo_alternate_outlined),
+            matching: find.byWidgetPredicate(
+              // The cell's own box: fixed height, as wide as its column.
+              (w) => w is SizedBox && w.height != null && w.width == null,
+            ),
           )
           .first,
     );
-    final icon = tester.getRect(find.byIcon(Icons.upload_file_outlined));
-    final label = tester.getRect(find.text('Upload'));
+    final icon = tester.getRect(find.byIcon(Icons.add_photo_alternate_outlined));
+    final label = tester.getRect(find.text('Upload art work'));
 
     // Nothing is cut off by the row.
     for (final content in [icon, label]) {
@@ -55,7 +58,7 @@ void main() {
     }
     // ...and it sits on the same line as the text cell next to it.
     final textCell = tester.getRect(find.byType(TableTextField).first);
-    expect(cell.height, textCell.height);
+    expect(cell.center.dy, moreOrLessEquals(textCell.center.dy, epsilon: 0.5));
     for (final content in [icon, label]) {
       expect(
         content.center.dy,

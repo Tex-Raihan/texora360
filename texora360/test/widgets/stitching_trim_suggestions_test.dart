@@ -151,9 +151,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Wood'), findsOneWidget);
 
-      // Close the list, then switch Category.
+      // Close the list, then switch Category. The dropdown ignores a second
+      // open within 300 ms of real time (FilterDropdownWidget).
       await tester.tapAt(const Offset(5, 5), kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 350)),
+      );
       await tester.tap(find.text('Button'), kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       await tester.tap(

@@ -45,8 +45,10 @@ void main() {
 
   test('COGS and CM per piece', () {
     expect(calc.costPerPiece, closeTo(3.35, 1e-9)); // (3300 + 50) / 1000
-    expect(calc.cmPerPiece, closeTo(1.65, 1e-9));
-    expect(calc.cmPercent, closeTo(33, 1e-9));
+    // CM comes from the direct cost, which leaves the Revision Log out.
+    expect(calc.directCost, closeTo(3.3, 1e-9));
+    expect(calc.cmPerPiece, closeTo(1.7, 1e-9));
+    expect(calc.cmPercent, closeTo(34, 1e-9));
   });
 
   test('a revision costs nothing until it is accepted', () {
@@ -106,7 +108,7 @@ void main() {
     expect(waiting.isApprovedItemRevision, isFalse);
   });
 
-  test('Phase 1 COGS sums every section total, Revision Log excluded', () {
+  test('total costing value sums every section and the accepted revisions', () {
     const lines = [
       fabric, // 3300
       CostSheetLine(
@@ -142,7 +144,7 @@ void main() {
       items: lines,
       breakdown: const [],
     );
-    expect(c.totalCostingValue, closeTo(3300 + 200 + 50 + 300 + 120, 1e-9));
+    expect(c.totalCostingValue, closeTo(3300 + 200 + 50 + 300 + 120 + 50, 1e-9));
   });
 
   test('operational breakdown figures', () {
@@ -151,10 +153,10 @@ void main() {
     expect(f.avgProductionPerLine, closeTo(600, 1e-9));
     // 1000 pcs / (600 x 2 lines)
     expect(f.requiredDays, closeTo(1000 / 1200, 1e-9));
-    expect(f.cm, closeTo(1.65, 1e-9));
-    expect(f.epm, closeTo(1.65 / 20, 1e-9));
-    expect(f.revenuePerMc, closeTo(600 * 1.65 / 40, 1e-9));
-    expect(calc.mcEarningPerDay, closeTo(600 * 1.65 / 40, 1e-9));
+    expect(f.cm, closeTo(1.7, 1e-9));
+    expect(f.epm, closeTo(1.7 / 20, 1e-9));
+    expect(f.revenuePerMc, closeTo(600 * 1.7 / 40, 1e-9));
+    expect(calc.mcEarningPerDay, closeTo(600 * 1.7 / 40, 1e-9));
     expect(calc.totalMachines, 80);
   });
 

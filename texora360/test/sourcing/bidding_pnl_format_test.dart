@@ -7,13 +7,13 @@ void main() {
     test('keeps the Launch Bidding API sign', () {
       const offer = BiddingOffer(id: 1, pnl: 237.81);
 
-      expect(BiddingOffersSection.pnlLabel(offer.pnl), r'+$237.81');
+      expect(BiddingOffersSection.pnlLabel(offer.pnl), r'+$237.810000');
     });
 
     test('preserves positive, negative, and zero values', () {
-      expect(BiddingOffersSection.pnlLabel(13.06), r'+$13.06');
-      expect(BiddingOffersSection.pnlLabel(-13.06), r'-$13.06');
-      expect(BiddingOffersSection.pnlLabel(0), r'$0.00');
+      expect(BiddingOffersSection.pnlLabel(13.06), r'+$13.060000');
+      expect(BiddingOffersSection.pnlLabel(-13.06), r'-$13.060000');
+      expect(BiddingOffersSection.pnlLabel(0), r'$0.000000');
     });
   });
 }

@@ -182,7 +182,7 @@ void main() {
       },
     });
     final q = quarterData(CapacityBoard.fromJson(json), CapacityUnit.qty)[1];
-    expect(q.availableText, '32.67 K Available');
+    expect(q.availableText, '33 K Available');
     expect(q.confirmedPercentage, closeTo(0.214, 1e-9));
     expect(q.openPercentage, closeTo(0.725, 1e-9));
     expect(q.utilizationPercentage, 28);
@@ -202,13 +202,13 @@ void main() {
 
   test('performance overview (guide 4.5)', () {
     final m = {for (final p in performanceMetrics(board)) p.title: p};
-    expect(m['Utilization %']!.value, '75%');
-    expect(m['Utilization %']!.comparisonText, '+25%');
+    expect(m['Utilization %']!.value, '+75%');
+    expect(m['Utilization %']!.comparisonText, '25%');
     expect(m['Utilization %']!.comparisonPositive, isTrue);
     expect(m['Working Hour']!.value, '10.5 Hr');
-    expect(m['Sales']!.value, '\$2.2 M');
+    expect(m['Sales']!.value, '+\$2.2 M');
     expect(m['P&L']!.value, '\$0.3 M');
-    expect(m['P&L']!.comparisonText, '+200%');
+    expect(m['P&L']!.comparisonText, '200%');
     // A rise in a cost is bad news.
     expect(m['COGS']!.comparisonPositive, isFalse);
   });

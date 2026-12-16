@@ -154,6 +154,8 @@ void main() {
         'bidId': 'BE-0007',
         'quantity': 45.5,
         'deadline': '2026-11-30T12:00:00+06:00',
+        // The bid's own delivery date, not a line spec's.
+        'deliveryDate': '2026-12-15',
         'lines': [
           {
             'buyer': 'TY',
@@ -174,7 +176,6 @@ void main() {
               {'key': 'shrinkageWidth', 'value': '5%'},
               {'key': 'testRequirement', 'value': 'Wash; Shrinkage'},
               {'key': 'paymentTerms', 'value': 'Net 30'},
-              {'key': 'deliveryDate', 'value': '2026-12-15'},
             ],
           },
           {
@@ -202,8 +203,10 @@ void main() {
     expect(find.text('WARP: 40S | WEFT: 50S'), findsOneWidget);
     expect(find.text('Mechanical'), findsOneWidget);
     expect(find.text('Wash'), findsOneWidget);
-    expect(find.text('Shrinkage'), findsOneWidget);
-    expect(find.text('Net 30'), findsOneWidget);
+    // The Shrinkage row's own label, and one of the test requirements.
+    expect(find.text('Shrinkage'), findsNWidgets(2));
+    // Shown with the item and again in the bid's summary.
+    expect(find.text('Net 30'), findsNWidgets(2));
     expect(find.text('15 Dec, 2026'), findsOneWidget);
   });
   testWidgets('open bid pauses and resumes without manual refresh', (

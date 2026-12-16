@@ -17,9 +17,10 @@ import 'package:texora360/services/fetchapi.dart';
 import 'package:texora360/services/permission_service.dart';
 
 /// Cost Details > Financial Details, "Commercial + Finance" and "Buying
-/// Commission": the merchant types each as a percentage of FOB in the
-/// right-hand box, the per-piece amount it works out to shows on the left,
-/// and the row's save icon writes the percentage to the sheet.
+/// Commission": each is a percentage of FOB in the right-hand box, with the
+/// per-piece amount it works out to on the left. The merchant types Buying
+/// Commission and saves it with the row's icon; Commercial + Finance is the
+/// buyer's own figure and isn't typed here.
 ///
 /// FOB is $5 throughout, so 3% is $0.15 — the worked example these were
 /// written against.
@@ -31,9 +32,13 @@ late List<Map<String, dynamic>> _patches;
 /// sees what was saved, the way the backend behaves.
 late Map<String, dynamic> _financials;
 
+/// What the order's buyer has set (GET /buyers/4/costing-defaults).
+late Map<String, dynamic> _buyerDefaults;
+
 Map<String, dynamic> _orderCostSheet() => {
   'orderBook': {
     'id': 7,
+    'buyerId': 4,
     'buyerName': 'H&M',
     'styleNum': 'G26-585',
     'planedLine': 3,
@@ -74,6 +79,9 @@ FetchApi _fakeApi() => FetchApi(
     }
     if (path.endsWith('/cost-sheets/order-book/7')) {
       return http.Response(jsonEncode(_orderCostSheet()), 200);
+    }
+    if (path.endsWith('/buyers/4/costing-defaults')) {
+      return http.Response(jsonEncode(_buyerDefaults), 200);
     }
     // Everything else the page fetches on load (buyer, efficiencies,
     // trim master, activities…) is beside the point here.
@@ -147,35 +155,58 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     _patches = [];
     _financials = <String, dynamic>{};
+    _buyerDefaults = <String, dynamic>{};
   });
 
-  testWidgets('both rows start blank — nothing comes from the buyer', (
+  testWidgets('both rows stay blank when the buyer has no figures', (
     tester,
   ) async {
     await _pump(tester);
     expect(tester.takeException(), isNull);
-    // Nothing is read off the buyer any more: both boxes open empty and
-    // neither row shows an amount — not even $0.00.
+    // Neither row shows an amount, not even a zero. "-" twice: the amount
+    // cell, and the empty box.
     for (final row in ['Commercial + Finance', 'Buying Commission']) {
-      expect(
-        tester.widget<TextField>(_boxIn(row)).controller?.text,
-        '',
-        reason: row,
-      );
-      expect(_textIn(row, r'$0.00'), findsNothing, reason: row);
-      // "-" twice: the amount cell, and the empty box's hint.
+      expect(_textIn(row, r'$0.0000'), findsNothing, reason: row);
       expect(_textIn(row, '-'), findsNWidgets(2), reason: row);
     }
+    expect(_boxIn('Commercial + Finance'), findsNothing);
+    expect(
+      tester.widget<TextField>(_boxIn('Buying Commission')).controller?.text,
+      '',
+    );
   });
 
-  // Both rows are the same mechanism — the same widget, the same
-  // percent × FOB / 100 — differing only in which pair of keys they save
-  // under. So each case runs over both, and a change that quietly breaks
-  // one of them cannot hide behind the other.
-  for (final (row, percentKey, amountKey) in [
-    ('Commercial + Finance', 'commercialPercent', 'commercial'),
-    ('Buying Commission', 'buyingCommissionPercent', 'buying'),
-  ]) {
+  testWidgets('Commercial + Finance is the buyer\'s percentage, not typed', (
+    tester,
+  ) async {
+    _buyerDefaults = {'buyerId': 4, 'commercialPercent': 3};
+    await _pump(tester);
+
+    const row = 'Commercial + Finance';
+    expect(_textIn(row, r'$0.1500'), findsOneWidget);
+    expect(_textIn(row, '3.00%'), findsOneWidget);
+    expect(_boxIn(row), findsNothing);
+    expect(_saveIn(row), findsNothing);
+    expect(_patches, isEmpty, reason: 'opening the page must not save');
+  });
+
+  testWidgets('Buying Commission starts from the buyer, never over a saved '
+      'figure', (tester) async {
+    _buyerDefaults = {'buyerId': 4, 'buyingCommissionPercent': 3};
+    await _pump(tester);
+    expect(_textIn('Buying Commission', r'$0.1500'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    _financials = {'buyingCommissionPercent': 10.0, 'buying': 0.5};
+    await _pump(tester);
+    expect(_textIn('Buying Commission', r'$0.5000'), findsOneWidget);
+  });
+
+  group('typing Buying Commission', () {
+    const row = 'Buying Commission';
+    const percentKey = 'buyingCommissionPercent';
+    const amountKey = 'buying';
+
     testWidgets('$row: 3% of a \$5 FOB reads \$0.15 as it is typed', (
       tester,
     ) async {
@@ -185,7 +216,7 @@ void main() {
       await tester.pump();
 
       // The amount appears before anything is saved.
-      expect(_textIn(row, r'$0.15'), findsOneWidget);
+      expect(_textIn(row, r'$0.1500'), findsOneWidget);
       expect(_patches, isEmpty, reason: 'typing alone must not save');
     });
 
@@ -205,14 +236,14 @@ void main() {
       // financials.commercial / financials.buying: 3% of $5.
       expect(_patches.single[amountKey], closeTo(0.15, 1e-9));
       // And it is still on screen afterwards.
-      expect(_textIn(row, r'$0.15'), findsOneWidget);
+      expect(_textIn(row, r'$0.1500'), findsOneWidget);
     });
 
     testWidgets('$row: a saved percentage survives a reload', (tester) async {
       _financials = {percentKey: 3.0, amountKey: 0.15};
       await _pump(tester);
 
-      expect(_textIn(row, r'$0.15'), findsOneWidget);
+      expect(_textIn(row, r'$0.1500'), findsOneWidget);
       // "3", not "3.00": retyping a one-digit figure should not mean
       // clearing four characters first.
       expect(tester.widget<TextField>(_boxIn(row)).controller?.text, '3');
@@ -225,8 +256,8 @@ void main() {
       await _pump(tester);
 
       expect(tester.widget<TextField>(_boxIn(row)).controller?.text, '3.25');
-      // 3.25% of $5, rounded for display.
-      expect(_textIn(row, r'$0.16'), findsOneWidget);
+      // 3.25% of $5.
+      expect(_textIn(row, r'$0.1625'), findsOneWidget);
     });
 
     testWidgets('$row: focusing the box selects what is in it', (tester) async {
@@ -261,20 +292,17 @@ void main() {
         );
       }
     });
-  }
+  });
 
   testWidgets('the two rows are independent', (tester) async {
+    _buyerDefaults = {'buyerId': 4, 'commercialPercent': 3};
     await _pump(tester);
 
-    await tester.enterText(_boxIn('Commercial + Finance'), '10');
+    await tester.enterText(_boxIn('Buying Commission'), '10');
     await tester.pump();
 
-    // 10% of $5, and Buying Commission untouched beside it.
-    expect(_textIn('Commercial + Finance', r'$0.50'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(_boxIn('Buying Commission')).controller?.text,
-      '',
-    );
-    expect(_textIn('Buying Commission', r'$0.15'), findsNothing);
+    // 10% of $5, and Commercial + Finance untouched beside it.
+    expect(_textIn('Buying Commission', r'$0.5000'), findsOneWidget);
+    expect(_textIn('Commercial + Finance', r'$0.1500'), findsOneWidget);
   });
 }

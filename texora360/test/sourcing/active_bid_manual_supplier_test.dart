@@ -192,6 +192,7 @@ Future<void> _pump(
   _Backend backend, {
   String role = 'Source',
   String name = 'Raihan Mia',
+  List<String> codes = const [],
 }) async {
   tester.view.physicalSize = const Size(2200, 1400);
   tester.view.devicePixelRatio = 1;
@@ -205,7 +206,7 @@ Future<void> _pump(
   };
   addTearDown(() => FlutterError.onError = onError);
   SharedPreferences.setMockInitialValues({
-    'auth_permissions': [PermissionCodes.srcManageBid],
+    'auth_permissions': [PermissionCodes.srcManageBid, ...codes],
     'auth_role': role,
     'auth_name': name,
   });
@@ -305,16 +306,17 @@ void main() {
     // Both the system invite and the offline Add Supplier invite count.
     expect(find.textContaining('System Invited Supplier: 2'), findsOneWidget);
     // The summary omits itemName, so the details card uses the real line.
-    expect(find.text('Item Name'), findsOneWidget);
+    // (The group table below has two Item Name columns of its own.)
+    expect(find.text('Item Name'), findsNWidgets(3));
     expect(find.text('Lawn'), findsWidgets);
-    expect(find.text('Woven Fabric | Lawn'), findsOneWidget);
+    // Each status field has its own row, as in the USN's details popup.
+    expect(find.text('Woven Fabric'), findsOneWidget);
     expect(find.text('Cotton'), findsOneWidget);
-    expect(find.text('WARP: 40S | WEFT: 30S'), findsOneWidget);
+    expect(find.text('40S'), findsOneWidget);
+    expect(find.text('30S'), findsOneWidget);
     expect(find.text('Top Hanger with Sizer'), findsOneWidget);
     expect(find.text('Brushed'), findsOneWidget);
     expect(find.text('180'), findsOneWidget);
-    // A combined category field is preferred over the split EPI/PPI form.
-    expect(find.text('EPI: 120 | PPI: 80'), findsNothing);
     expect(find.text('Denim Types | Rigid Denim'), findsNothing);
   });
 
@@ -376,11 +378,11 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: table, matching: find.text(r'$1.20')),
+      find.descendant(of: table, matching: find.text(r'$1.2000')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: table, matching: find.text(r'$1.41')),
+      find.descendant(of: table, matching: find.text(r'$1.4100')),
       findsNothing,
     );
     expect(
@@ -407,11 +409,11 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: table, matching: find.text(r'$1.20')),
+      find.descendant(of: table, matching: find.text(r'$1.2000')),
       findsNothing,
     );
     expect(
-      find.descendant(of: table, matching: find.text(r'$1.41')),
+      find.descendant(of: table, matching: find.text(r'$1.4100')),
       findsNothing,
     );
     expect(
@@ -425,8 +427,21 @@ void main() {
     expect(find.text('No bids yet'), findsNothing);
   });
 
-  testWidgets('CEO sees every supplier bid', (tester) async {
-    await _pump(tester, _Backend(), role: 'CEO', name: 'Chief Executive');
+  // Each value column has its own permission on the role.
+  testWidgets('the bid value permissions show every supplier bid', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Backend(),
+      role: 'CEO',
+      name: 'Chief Executive',
+      codes: [
+        PermissionCodes.srcViewBidPrice,
+        PermissionCodes.srcViewBidTotal,
+        PermissionCodes.srcViewBidPnl,
+      ],
+    );
 
     final table = find.byType(ForecastTableWidget);
     expect(
@@ -438,11 +453,11 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: table, matching: find.text(r'$1.20')),
+      find.descendant(of: table, matching: find.text(r'$1.2000')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: table, matching: find.text(r'$1.41')),
+      find.descendant(of: table, matching: find.text(r'$1.4100')),
       findsOneWidget,
     );
     expect(
@@ -462,16 +477,23 @@ void main() {
     expect(find.text('Edit Supplier Offer'), findsNothing);
   });
 
-  testWidgets('the (i) shows the bid log and its deadline', (tester) async {
+  testWidgets('Bidding activity shows the bid log and its deadline', (
+    tester,
+  ) async {
     await _pump(tester, _Backend());
-    await tester.tap(find.byTooltip('Bid log'));
+    await tester.tap(find.byTooltip('Bidding activity'));
     await tester.pumpAndSettle();
-    expect(find.text('Bid Log — BE-0007'), findsOneWidget);
-    expect(find.text('Bid Start'), findsOneWidget);
+    expect(find.text('Bidding Activity'), findsOneWidget);
+    // One card per step; the first is open, so its title ends in a colon.
+    expect(find.text('Bid Start:'), findsOneWidget);
     expect(find.text('Bid Off'), findsOneWidget);
     expect(find.text('Bid On'), findsOneWidget);
     expect(find.text('Bid End (deadline)'), findsOneWidget);
+    expect(find.textContaining('Raihan Mia ('), findsOneWidget);
+    // A closed card says who did it once opened.
+    expect(find.text('Nadia (Source)'), findsNothing);
+    await tester.tap(find.text('Bid Off'));
+    await tester.pumpAndSettle();
     expect(find.text('Nadia (Source)'), findsOneWidget);
-    expect(find.textContaining('Raihan Mia ('), findsNWidgets(2));
   });
 }

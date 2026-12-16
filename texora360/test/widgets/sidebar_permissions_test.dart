@@ -66,7 +66,6 @@ void main() {
       'Order Projection',
       'T&A',
       'Cost sheet',
-      'Price Approvals',
       'Efficiency',
       'Factory List',
       'Factory Configuration',
@@ -74,6 +73,9 @@ void main() {
     ]) {
       expect(find.text(hidden), findsNothing, reason: hidden);
     }
+    // Sales & Order's Price Approvals is hidden; the one left is the CEO
+    // Dashboard's, which only its Sidebar Permission hides.
+    expect(find.text('Price Approvals'), findsOneWidget);
     // Entries with no permission code stay for every role.
     expect(find.text('Procurement Dashboard'), findsOneWidget);
     expect(find.text('Suppliers List'), findsOneWidget);

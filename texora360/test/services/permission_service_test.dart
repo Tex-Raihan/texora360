@@ -103,7 +103,8 @@ void main() {
     for (final code in codes) {
       expect(permissionCodeNames[code], isNotNull, reason: code);
     }
-    // One per backend2 permission template (internal/rbac/seed.go).
-    expect(permissionCodeNames, hasLength(110));
+    // Still without a name: cs_assign_cad_buyer, src_verify_usn and
+    // sys_manage_buyer_group.
+    expect(permissionCodeNames, hasLength(117));
   });
 }

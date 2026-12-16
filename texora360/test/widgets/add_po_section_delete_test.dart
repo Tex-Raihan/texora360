@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:texora360/model/po_order_book/po_order_book_model.dart';
 import 'package:texora360/model/po_order_book/po_order_book_record_meta_model.dart';
+import 'package:texora360/model/status/statusmap.dart';
 import 'package:texora360/widgets/universal_table_widget.dart';
 
 /// Deleting a whole PO card from the Add PO form. The rule being pinned
@@ -13,6 +14,9 @@ void main() {
   PoOrderBook savedPo({required int id, required String poNumber}) {
     return PoOrderBook(
       meta: PoOrderBookRecordMeta(id: id),
+      // Only a Draft or Rejected PO may be deleted; an approved one needs a
+      // cancellation request.
+      workflow: const PoWorkflow(status: PoStatus.draft),
       orderBookId: 7,
       buyerId: 3,
       poNumber: poNumber,
@@ -57,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder deleteButtons() => find.byIcon(Icons.delete_outline);
+  Finder deleteButtons() => find.byTooltip('Delete this PO');
 
   Future<void> confirmDelete(WidgetTester tester, {bool yes = true}) async {
     await tester.tap(deleteButtons().first);
@@ -66,7 +70,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  int cardCount(WidgetTester tester) => find.text('Add PO').evaluate().length;
+  // Every card has one "+" button, whether its title is "PO" or "Add PO".
+  int cardCount(WidgetTester tester) =>
+      find.byTooltip('Add a new PO').evaluate().length;
 
   testWidgets('no delete button on a lone card with no section hook', (
     tester,

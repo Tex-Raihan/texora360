@@ -143,9 +143,14 @@ void main() {
     await tester.pumpAndSettle();
 
     // Every pending USN, with its match.
-    expect(listed.single.queryParameters['scope'], 'all');
+    // Read twice: the page shown, then every row.
+    expect(listed, hasLength(2));
+    expect(listed.map((u) => u.queryParameters['scope']), everyElement('all'));
     // Always the group's own category: there is no category to pick.
-    expect(listed.single.queryParameters.containsKey('category'), isFalse);
+    expect(
+      listed.any((u) => u.queryParameters.containsKey('category')),
+      isFalse,
+    );
     expect(find.text('All Categories'), findsNothing);
     expect(find.text('T13-EXACT'), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);

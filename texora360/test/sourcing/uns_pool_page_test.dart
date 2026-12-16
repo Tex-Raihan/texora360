@@ -8,13 +8,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:texora360/model/list_query/list_query.dart';
 import 'package:texora360/model/permission/permission_codes.dart';
 import 'package:texora360/pages/dev/uns_pool/uns_list_page.dart';
 import 'package:texora360/providers/app_state_provider.dart';
 import 'package:texora360/providers/notifications_provider.dart';
 import 'package:texora360/services/fetchapi.dart';
 import 'package:texora360/services/permission_service.dart';
-import 'package:texora360/services/table_filter_store.dart';
+import 'package:texora360/services/server_list_store.dart';
 
 // #1452 USN Pool corrections: the CS Number opens the cost sheet, Category
 // uses the cost sheet's section names, Due Day counts the days since the
@@ -42,6 +43,7 @@ Map<String, Object?> _line(int id, String usn, String category) => {
 Future<void> _pump(
   WidgetTester tester, {
   List<Map<String, Object?>>? items,
+  List<Uri>? requests,
 }) async {
   final lines =
       items ??
@@ -61,13 +63,27 @@ Future<void> _pump(
   final api = FetchApi(
     client: MockClient((req) async {
       final path = req.url.path.replaceFirst('/api/v0.1', '');
-      if (path == '/uns-pool') {
+      if (path == '/uns-pool/list') {
+        requests?.add(req.url);
+        // The server does the filtering; here only by Category.
+        final filters = req.url.queryParameters['filters'];
+        final wanted = [
+          if (filters != null)
+            for (final f in jsonDecode(filters) as List)
+              if (f['col'] == 'category') ...f['values'] as List,
+        ];
+        final shown = [
+          for (final l in lines)
+            if (wanted.isEmpty || wanted.contains(l['category'])) l,
+        ];
         return http.Response(
           jsonEncode({
-            'items': lines,
+            'items': shown,
             'page': 1,
             'pageSize': 20,
-            'totalCount': lines.length,
+            'totalCount': shown.length,
+            'unfilteredCount': lines.length,
+            'filtered': wanted.isNotEmpty,
           }),
           200,
         );
@@ -125,7 +141,8 @@ void main() {
     expect(find.text('64'), findsNothing);
   });
 
-  testWidgets('no Launch Bidding here, and a row click goes nowhere', (
+  // #1635: the whole row opens the cost sheet.
+  testWidgets('no Launch Bidding here: a row click opens the cost sheet', (
     tester,
   ) async {
     await _pump(tester);
@@ -133,18 +150,28 @@ void main() {
     await tester.tap(find.text('Polyester Satin Care Label').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('Bidding '), findsNothing);
-    expect(find.text('T12-K7FT3F7Y'), findsOneWidget, reason: 'still here');
+    expect(
+      find.text('Cost sheet orderBookId=42&usn=T12-K7FT3F7Y'),
+      findsOneWidget,
+    );
   });
 
   // #1696: a column filter numbers its result from 01, not by the rows'
   // places in the whole list (it showed 02, 04).
   testWidgets('a filtered result is numbered from 01', (tester) async {
-    TableFilterStore.setFilters('uns_pool', {
-      3: {'Value Addition'},
-    });
-    addTearDown(() => TableFilterStore.clearTable('uns_pool'));
+    ServerListStore.set(
+      'uns_pool',
+      const ListQuery(
+        filters: {
+          'category': ListFilter.values('category', ['mis']),
+        },
+      ),
+    );
+    addTearDown(() => ServerListStore.clear('uns_pool'));
+    final requests = <Uri>[];
     await _pump(
       tester,
+      requests: requests,
       items: [
         _line(1, 'T12-AAAA', 'trim'),
         _line(2, 'M12-BBBB', 'mis'),
@@ -153,6 +180,8 @@ void main() {
       ],
     );
 
+    // The saved filter goes to the server with the first request.
+    expect(requests.first.queryParameters['filters'], contains('mis'));
     expect(find.text('M12-BBBB'), findsOneWidget);
     expect(find.text('M12-DDDD'), findsOneWidget);
     expect(find.text('T12-AAAA'), findsNothing);

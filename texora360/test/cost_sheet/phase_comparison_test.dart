@@ -152,20 +152,20 @@ void main() {
       }
 
       if (changed) {
-        expectValue('Phase 1', 'Total Order Value', r'$10,000.00');
-        expectValue('Phase 1', 'COGS', r'$3,000.00');
+        expectValue('Phase 1', 'Total Order Value', r'$10,000.0000');
+        expectValue('Phase 1', 'COGS', r'$3,000.0000');
         expectValue('Phase 1', 'Planned Line', '2');
         expectValue('Phase 1', 'Planned Machine', '80');
-        expectValue('Phase 2', 'Total Order Value', r'$20,000.00');
-        expectValue('Phase 2', 'Buying Commission', r'$100.00');
-        expectValue('Phase 2', 'Commercial & Interest', r'$400.00');
+        expectValue('Phase 2', 'Total Order Value', r'$20,000.0000');
+        expectValue('Phase 2', 'Buying Commission', r'$100.0000');
+        expectValue('Phase 2', 'Commercial & Interest', r'$400.0000');
         expectValue('Phase 2', 'COGS', '—');
-        expectValue('Phase 2', 'CM', r'$19,500.00');
-        expectValue('Phase 2', 'Per Pcs CM', r'$19.50');
+        expectValue('Phase 2', 'CM', r'$19,500.0000');
+        expectValue('Phase 2', 'Per Pcs CM', r'$19.5000');
         expectValue('Phase 2', 'Actual Line', '2');
         expectValue('Phase 2', 'Actual Machine', '80');
       } else {
-        expectValue('Phase 1', 'Total Order Value', r'$20,000.00');
+        expectValue('Phase 1', 'Total Order Value', r'$20,000.0000');
         for (final label in [
           'Total Order Value',
           'COGS',

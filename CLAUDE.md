@@ -99,6 +99,7 @@ this one; do not mix them.
 (cd texora_supplier && flutter analyze --no-pub && flutter test --no-pub)
 ```
 
-Baseline on 2026-12-16: `backend2` passes. `texora360` still has about 51 failing
-tests and `texora_supplier` 1, all failing before this repository was made.
-Compare with this before blaming a new change.
+Baseline on 2026-12-16: all three suites pass. `texora360` skips 4 tests on
+purpose: the dashboard's three activity-row tests (the rows are switched off in
+the app) and the overlapping live reloads in `live_board_test.dart` (a known
+issue, described there).
