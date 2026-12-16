@@ -32,7 +32,8 @@ import (
 //	GET  /supplier-portal/pi-submissions/:id
 //	PUT  /supplier-portal/pi-submissions/:id        saves (and may submit) a draft
 //
-// Staff read a submitted PI at GET /supplier-pis/:id.
+// Staff read a submitted PI at GET /supplier-pis/:id, and enter one that came
+// outside the portal at POST /supplier-pis (staff_pi_controller.go).
 
 // A booking's PI stage, as the supplier sees it.
 const (
@@ -191,6 +192,9 @@ type supplierPiLine struct {
 	RequiredDate string  `json:"requiredDate"`
 	Qty          float64 `json:"qty"`
 	Value        float64 `json:"value"`
+	// On a saved PI's lines only.
+	PiItemName    string  `json:"piItemName"`
+	ApprovedPrice float64 `json:"approvedPrice"`
 }
 
 type supplierPiJSON struct {
@@ -212,6 +216,11 @@ type supplierPiJSON struct {
 	ChargesValue float64                     `json:"chargesValue"`
 	TotalValue   float64                     `json:"totalValue"`
 	SubmittedAt  *time.Time                  `json:"submittedAt"`
+	// How and when a PI a merchandiser entered (EnteredBy) came in; "" on
+	// one from the portal.
+	ReceivedVia  string `json:"receivedVia"`
+	ReceivedDate string `json:"receivedDate"`
+	EnteredBy    string `json:"enteredBy"`
 }
 
 func writeSupplierPi(c *gin.Context, status int, pi models.SupplierPI) {
@@ -221,7 +230,10 @@ func writeSupplierPi(c *gin.Context, status int, pi models.SupplierPI) {
 		PaymentTerm: pi.PaymentTerm, Currency: pi.Currency, Terms: pi.Terms, Remarks: pi.Remarks,
 		Charges: pi.Charges, Documents: pi.Documents, Lines: []supplierPiLine{},
 		LinesValue: pi.LinesValue, ChargesValue: pi.ChargesValue, TotalValue: pi.TotalValue,
-		SubmittedAt: pi.SubmittedAt,
+		SubmittedAt: pi.SubmittedAt, ReceivedVia: pi.ReceivedVia, ReceivedDate: pi.ReceivedDate,
+	}
+	if pi.ReceivedVia != "" {
+		out.EnteredBy = pi.CreatedByName
 	}
 	if out.Charges == nil {
 		out.Charges = []models.SupplierPICharge{}
@@ -230,12 +242,14 @@ func writeSupplierPi(c *gin.Context, status int, pi models.SupplierPI) {
 		out.Documents = []models.SupplierPIDocument{}
 	}
 	err := config.DB.Table("supplier_pi_lines AS l").
-		Select(`b.id AS booking_id, b.booking_no, item.item_name, item.usn, sheet.buyer,
-			b.qty AS booking_qty, b.unit, l.unit_price, b.currency, b.payment_term,
-			b.delivery_date AS required_date, l.qty, l.value`).
-		Joins("JOIN material_bookings AS b ON b.id = l.material_booking_id").
-		Joins("JOIN items AS item ON item.id = b.item_id").
-		Joins("JOIN cost_sheets AS sheet ON sheet.id = b.cost_sheet_id").
+		Select(`COALESCE(b.id, 0) AS booking_id, COALESCE(b.booking_no, '') AS booking_no,
+			item.item_name, item.usn, sheet.buyer, COALESCE(b.qty, 0) AS booking_qty,
+			COALESCE(b.unit, item.um) AS unit, l.unit_price, ? AS currency,
+			COALESCE(b.payment_term, '') AS payment_term, COALESCE(b.delivery_date, '') AS required_date,
+			l.qty, l.value, l.pi_item_name, l.approved_price`, pi.Currency).
+		Joins("LEFT JOIN material_bookings AS b ON b.id = l.material_booking_id").
+		Joins("JOIN items AS item ON item.id = l.item_id").
+		Joins("JOIN cost_sheets AS sheet ON sheet.id = item.cost_sheet_id").
 		Where("l.supplier_pi_id = ?", pi.ID).Order("l.id").Scan(&out.Lines).Error
 	if err != nil {
 		writeServiceError(c, err)
@@ -269,6 +283,9 @@ func GetMyPi(c *gin.Context) {
 		writeServiceError(c, err)
 		return
 	}
+	if pi.ReceivedVia != "" {
+		pi.Remarks = "" // the merchandiser's own note
+	}
 	writeSupplierPi(c, http.StatusOK, pi)
 }
 
@@ -298,8 +315,8 @@ const (
 	maxPiDocuments = 10
 )
 
-type supplierPiRequest struct {
-	Submit       bool                        `json:"submit"`
+// piFields is what a PI holds besides its lines.
+type piFields struct {
 	PiNumber     string                      `json:"piNumber"`
 	PiDate       string                      `json:"piDate"`
 	ValidUntil   string                      `json:"validUntil"`
@@ -309,7 +326,12 @@ type supplierPiRequest struct {
 	Remarks      string                      `json:"remarks"`
 	Charges      []models.SupplierPICharge   `json:"charges"`
 	Documents    []models.SupplierPIDocument `json:"documents"`
-	Lines        []struct {
+}
+
+type supplierPiRequest struct {
+	piFields
+	Submit bool `json:"submit"`
+	Lines  []struct {
 		BookingID uint    `json:"bookingId"`
 		Qty       float64 `json:"qty"`
 	} `json:"lines"`
@@ -331,22 +353,30 @@ func piConflict(code, format string, args ...any) error {
 	return &piRefusal{http.StatusConflict, code, fmt.Sprintf(format, args...)}
 }
 
-// check trims the request and checks all that needs no database. A draft
-// may be incomplete, but not wrong.
-func (r *supplierPiRequest) check() error {
+// piRequired is how much of a PI must be filled in.
+type piRequired int
+
+const (
+	piRequireNothing piRequired = iota // a draft: it may be incomplete, but not wrong
+	piRequireBasics                    // entered by staff: what every PI document has
+	piRequireAll                       // sent by the supplier
+)
+
+// check trims the fields and checks all that needs no database.
+func (r *piFields) check(need piRequired) error {
 	for _, f := range []struct {
 		label    string
 		value    *string
 		max      int
 		required bool
 	}{
-		{"PI number", &r.PiNumber, 50, true},
-		{"Payment term", &r.PaymentTerm, 100, true},
-		{"Term & Condition", &r.Terms, 10000, true},
+		{"PI number", &r.PiNumber, 50, need >= piRequireBasics},
+		{"Payment term", &r.PaymentTerm, 100, need >= piRequireBasics},
+		{"Term & Condition", &r.Terms, 10000, need == piRequireAll},
 		{"Remarks", &r.Remarks, 2000, false},
 	} {
 		*f.value = strings.TrimSpace(*f.value)
-		if r.Submit && f.required && *f.value == "" {
+		if f.required && *f.value == "" {
 			return piInvalid("%s is required", f.label)
 		}
 		if utf8.RuneCountInString(*f.value) > f.max {
@@ -354,12 +384,17 @@ func (r *supplierPiRequest) check() error {
 		}
 	}
 	for _, f := range []struct {
-		label string
-		value *string
-	}{{"PI date", &r.PiDate}, {"Valid until", &r.ValidUntil}, {"Delivery date", &r.DeliveryDate}} {
+		label    string
+		value    *string
+		required bool
+	}{
+		{"PI date", &r.PiDate, need >= piRequireBasics},
+		{"Valid until", &r.ValidUntil, need == piRequireAll},
+		{"Delivery date", &r.DeliveryDate, need == piRequireAll},
+	} {
 		*f.value = strings.TrimSpace(*f.value)
 		if *f.value == "" {
-			if r.Submit {
+			if f.required {
 				return piInvalid("%s is required", f.label)
 			}
 			continue
@@ -374,23 +409,10 @@ func (r *supplierPiRequest) check() error {
 	}
 
 	switch {
-	case len(r.Lines) == 0:
-		return piInvalid("select at least one booking")
-	case len(r.Lines) > maxPiLines:
-		return piInvalid("a PI can have at most %d bookings", maxPiLines)
 	case len(r.Charges) > maxPiCharges:
 		return piInvalid("a PI can have at most %d additional charges", maxPiCharges)
 	case len(r.Documents) > maxPiDocuments:
 		return piInvalid("a PI can have at most %d documents", maxPiDocuments)
-	}
-	seen := map[uint]bool{}
-	for i := range r.Lines {
-		l := &r.Lines[i]
-		if seen[l.BookingID] {
-			return piInvalid("a booking is on this PI twice")
-		}
-		seen[l.BookingID] = true
-		l.Qty = roundPi(l.Qty)
 	}
 	for i := range r.Charges {
 		ch := &r.Charges[i]
@@ -400,7 +422,7 @@ func (r *supplierPiRequest) check() error {
 			return piInvalid("a charge's value is not valid")
 		case utf8.RuneCountInString(ch.Name) > 100:
 			return piInvalid("a charge's name can be at most 100 characters")
-		case r.Submit && (ch.Name == "" || ch.Amount == 0):
+		case need >= piRequireBasics && (ch.Name == "" || ch.Amount == 0):
 			return piInvalid("every additional charge needs a name and a value")
 		}
 	}
@@ -409,6 +431,33 @@ func (r *supplierPiRequest) check() error {
 		if d.Name = strings.TrimSpace(d.Name); d.Name == "" || utf8.RuneCountInString(d.Name) > 255 {
 			return piInvalid("a document's name is not valid")
 		}
+	}
+	return nil
+}
+
+// check is piFields' check and the lines'.
+func (r *supplierPiRequest) check() error {
+	need := piRequireNothing
+	if r.Submit {
+		need = piRequireAll
+	}
+	if err := r.piFields.check(need); err != nil {
+		return err
+	}
+	switch {
+	case len(r.Lines) == 0:
+		return piInvalid("select at least one booking")
+	case len(r.Lines) > maxPiLines:
+		return piInvalid("a PI can have at most %d bookings", maxPiLines)
+	}
+	seen := map[uint]bool{}
+	for i := range r.Lines {
+		l := &r.Lines[i]
+		if seen[l.BookingID] {
+			return piInvalid("a booking is on this PI twice")
+		}
+		seen[l.BookingID] = true
+		l.Qty = roundPi(l.Qty)
 	}
 	return nil
 }
@@ -445,20 +494,28 @@ func saveMyPi(c *gin.Context, id uint) {
 			return err
 		})
 	}
+	switch {
+	case err != nil:
+		writePiError(c, err)
+	case id == 0:
+		writeSupplierPi(c, http.StatusCreated, pi)
+	default:
+		writeSupplierPi(c, http.StatusOK, pi)
+	}
+}
+
+// writePiError answers why a PI was not saved.
+func writePiError(c *gin.Context, err error) {
 	var refusal *piRefusal
 	switch {
 	case errors.As(err, &refusal):
 		httpx.Fail(c, refusal.status, refusal.code, refusal.message)
 	case errors.Is(err, gorm.ErrDuplicatedKey):
-		// Lost a race with another save: the checks below passed for both.
+		// Lost a race with another save: the checks passed for both.
 		httpx.Fail(c, http.StatusConflict, "pi_conflict",
 			"this PI number or one of its bookings was just used on another PI")
-	case err != nil:
-		writeServiceError(c, err)
-	case id == 0:
-		writeSupplierPi(c, http.StatusCreated, pi)
 	default:
-		writeSupplierPi(c, http.StatusOK, pi)
+		writeServiceError(c, err)
 	}
 }
 
@@ -504,15 +561,8 @@ func storeSupplierPi(tx *gorm.DB, claims *authn.Claims, me portalBidder, id uint
 		bookings[b.ID] = b
 	}
 
-	var taken []string
-	if err := tx.Table("supplier_pi_lines AS l").
-		Joins("JOIN material_bookings AS b ON b.id = l.material_booking_id").
-		Where("l.material_booking_id IN ? AND l.supplier_pi_id <> ?", ids, id).
-		Order("b.booking_no").Pluck("b.booking_no", &taken).Error; err != nil {
+	if err := checkBookingsFree(tx, ids, id); err != nil {
 		return pi, err
-	}
-	if len(taken) > 0 {
-		return pi, piConflict("booking_has_pi", "%s already has a PI", strings.Join(taken, ", "))
 	}
 
 	lines := make([]models.SupplierPILine, len(req.Lines))
@@ -527,35 +577,20 @@ func storeSupplierPi(tx *gorm.DB, claims *authn.Claims, me portalBidder, id uint
 		case l.Qty > b.Qty:
 			return pi, piInvalid("the PI qty of %s can't be more than the booked %s %s", b.BookingNo, noticeQty(b.Qty), b.Unit)
 		}
-		lines[i] = models.SupplierPILine{MaterialBookingID: b.ID, Qty: l.Qty, UnitPrice: b.UnitPrice, Value: roundPi(l.Qty * b.UnitPrice)}
+		lines[i] = models.SupplierPILine{ItemID: b.ItemID, MaterialBookingID: &b.ID, Qty: l.Qty,
+			UnitPrice: b.UnitPrice, ApprovedPrice: b.UnitPrice, Value: roundPi(l.Qty * b.UnitPrice)}
 		linesValue += lines[i].Value
 	}
 
-	if req.PiNumber != "" {
-		var count int64
-		if err := tx.Model(&models.SupplierPI{}).
-			Where("supplier_id = ? AND lower(pi_number) = lower(?) AND id <> ?", me.ID, req.PiNumber, id).
-			Count(&count).Error; err != nil {
-			return pi, err
-		}
-		if count > 0 {
-			return pi, piConflict("pi_number_taken", "you already have a PI with the number %s", req.PiNumber)
-		}
+	if err := checkPiNumberFree(tx, me.ID, req.PiNumber, id); err != nil {
+		return pi, err
 	}
 	if err := checkPiDocuments(tx, claims.UserID, req.Documents); err != nil {
 		return pi, err
 	}
 
-	chargesValue := 0.0
-	for _, ch := range req.Charges {
-		chargesValue += ch.Amount
-	}
-	pi.SupplierID, pi.SupplierName, pi.PINumber = me.ID, me.Name, req.PiNumber
-	pi.PIDate, pi.ValidUntil, pi.DeliveryDate = req.PiDate, req.ValidUntil, req.DeliveryDate
-	pi.PaymentTerm, pi.Currency = req.PaymentTerm, currency
-	pi.Charges, pi.Documents, pi.Terms, pi.Remarks = req.Charges, req.Documents, req.Terms, req.Remarks
-	pi.LinesValue, pi.ChargesValue = roundPi(linesValue), roundPi(chargesValue)
-	pi.TotalValue = roundPi(linesValue + chargesValue)
+	pi.SupplierID, pi.SupplierName, pi.Currency = me.ID, me.Name, currency
+	req.piFields.fill(&pi, linesValue)
 	pi.UpdatedByName, pi.UpdatedByRole = claims.Name, claims.Role
 	pi.Status = models.SupplierPIStatusDraft
 	if req.Submit {
@@ -578,9 +613,58 @@ func storeSupplierPi(tx *gorm.DB, claims *authn.Claims, me portalBidder, id uint
 		return pi, err
 	}
 	if req.Submit {
-		return pi, recordSupplierPi(tx, claims, pi, lines, bookings)
+		items := map[uint]piItem{}
+		for _, b := range rows {
+			items[b.ItemID] = piItem{Usn: b.Usn, OrderNo: b.OrderNo, Unit: b.Unit}
+		}
+		return pi, recordSupplierPi(tx, claims, pi, lines, items)
 	}
 	return pi, nil
+}
+
+// fill puts the fields on pi, with its totals from the lines' value.
+func (r *piFields) fill(pi *models.SupplierPI, linesValue float64) {
+	chargesValue := 0.0
+	for _, ch := range r.Charges {
+		chargesValue += ch.Amount
+	}
+	pi.PINumber, pi.PaymentTerm = r.PiNumber, r.PaymentTerm
+	pi.PIDate, pi.ValidUntil, pi.DeliveryDate = r.PiDate, r.ValidUntil, r.DeliveryDate
+	pi.Charges, pi.Documents, pi.Terms, pi.Remarks = r.Charges, r.Documents, r.Terms, r.Remarks
+	pi.LinesValue, pi.ChargesValue = roundPi(linesValue), roundPi(chargesValue)
+	pi.TotalValue = roundPi(linesValue + chargesValue)
+}
+
+// checkBookingsFree refuses bookings that are on a PI other than piID.
+func checkBookingsFree(tx *gorm.DB, bookingIDs []uint, piID uint) error {
+	var taken []string
+	if err := tx.Table("supplier_pi_lines AS l").
+		Joins("JOIN material_bookings AS b ON b.id = l.material_booking_id").
+		Where("l.material_booking_id IN ? AND l.supplier_pi_id <> ?", bookingIDs, piID).
+		Order("b.booking_no").Pluck("b.booking_no", &taken).Error; err != nil {
+		return err
+	}
+	if len(taken) > 0 {
+		return piConflict("booking_has_pi", "%s already has a PI", strings.Join(taken, ", "))
+	}
+	return nil
+}
+
+// checkPiNumberFree refuses a number another of the supplier's PIs has.
+func checkPiNumberFree(tx *gorm.DB, supplierID uint, number string, piID uint) error {
+	if number == "" {
+		return nil
+	}
+	var count int64
+	if err := tx.Model(&models.SupplierPI{}).
+		Where("supplier_id = ? AND lower(pi_number) = lower(?) AND id <> ?", supplierID, number, piID).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return piConflict("pi_number_taken", "there is already a PI with the number %s from this supplier", number)
+	}
+	return nil
 }
 
 // checkPiDocuments refuses a file that userID did not upload: staff open
@@ -608,9 +692,12 @@ func checkPiDocuments(tx *gorm.DB, userID uint, docs []models.SupplierPIDocument
 	return nil
 }
 
+// piItem is what a PI record holds of its item.
+type piItem struct{ Usn, OrderNo, Unit string }
+
 // recordSupplierPi writes the submitted PI's models.PI records, one per
-// item: two bookings of one item are one record, as that table allows.
-func recordSupplierPi(tx *gorm.DB, claims *authn.Claims, pi models.SupplierPI, lines []models.SupplierPILine, bookings map[uint]piBooking) error {
+// item: two lines of one item are one record, as that table allows.
+func recordSupplierPi(tx *gorm.DB, claims *authn.Claims, pi models.SupplierPI, lines []models.SupplierPILine, items map[uint]piItem) error {
 	urls := make([]string, len(pi.Documents))
 	for i, d := range pi.Documents {
 		urls[i] = d.URL
@@ -622,26 +709,29 @@ func recordSupplierPi(tx *gorm.DB, claims *authn.Claims, pi models.SupplierPI, l
 	byItem := map[uint]*models.PI{}
 	var order []uint
 	for _, l := range lines {
-		b := bookings[l.MaterialBookingID]
-		rec := byItem[b.ItemID]
+		item := items[l.ItemID]
+		rec := byItem[l.ItemID]
 		if rec == nil {
-			usn := b.Usn
+			usn := item.Usn
 			if usn == "" {
 				usn = "-" // required there
 			}
 			usns, _ := json.Marshal([]string{usn})
-			orders, _ := json.Marshal([]string{b.OrderNo})
+			orders, _ := json.Marshal([]string{item.OrderNo})
 			rec = &models.PI{
-				SupplierID: &pi.SupplierID, ItemID: b.ItemID, PIID: pi.ID, PINumber: pi.PINumber, USNValue: usn,
-				SupplierName: pi.SupplierName, UM: b.Unit, Currency: pi.Currency, ApprovedPrice: l.UnitPrice,
+				SupplierID: &pi.SupplierID, ItemID: l.ItemID, PIID: pi.ID, PINumber: pi.PINumber, USNValue: usn,
+				SupplierName: pi.SupplierName, UM: item.Unit, Currency: pi.Currency, ApprovedPrice: l.ApprovedPrice,
 				ReceiveDate: pi.PIDate, SubmitDate: pi.SubmittedAt.Format(time.RFC3339), Term: pi.PaymentTerm,
 				Status: "submitted", UserName: claims.Name, UserRole: claims.Role, PIComment: pi.Remarks,
 				OrderNo: datatypes.JSON(orders), USN: datatypes.JSON(usns), ImagePaths: datatypes.JSON(images),
 			}
+			if pi.ReceivedVia != "" {
+				rec.ReceiveDate, rec.MerchantUserName = pi.ReceivedDate, claims.Name
+			}
 			rec.OUId, rec.OUName, rec.OUGid = claims.UserID, claims.Name, claims.GroupID
 			rec.CreatedByName, rec.CreatedByRole = claims.Name, claims.Role
-			byItem[b.ItemID] = rec
-			order = append(order, b.ItemID)
+			byItem[l.ItemID] = rec
+			order = append(order, l.ItemID)
 		}
 		rec.AllPIQty = roundPi(rec.AllPIQty + l.Qty)
 		rec.AllPiValue = roundPi(rec.AllPiValue + l.Value)

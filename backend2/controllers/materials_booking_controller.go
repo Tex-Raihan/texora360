@@ -34,7 +34,9 @@ import (
 // CAD's Final Consumption and wastage (the costed yy / wastage where CAD
 // left one blank); the other lines are consumed as costed and take CAD's
 // CCT waste. Balance Qty = Required Qty − Booking Qty, where Booking Qty
-// counts every booking the supplier has not rejected.
+// counts every booking the supplier has not rejected, and the qty of the PIs
+// staff entered without a booking (staff_pi_controller.go): those goods are
+// ordered too.
 //
 //	GET  /materials-bookings/items/list            the page (listquery: /values, /export too)
 //	GET  /materials-bookings/items/:itemId         one line's row, approved suppliers and bookings
@@ -120,6 +122,20 @@ type materialsBookingRow struct {
 	StatusDate string `json:"statusDate"`
 
 	Bookings []materialsBookingEntry `json:"bookings,omitempty"`
+	// DirectPis are the PIs entered for the line without a booking.
+	DirectPis []materialsBookingDirectPi `json:"directPis,omitempty"`
+}
+
+// materialsBookingDirectPi is the line's share of a PI without a booking.
+type materialsBookingDirectPi struct {
+	ItemID       uint       `json:"-"`
+	ID           uint       `json:"id"` // GET /supplier-pis/:id
+	PiNumber     string     `json:"piNumber"`
+	SupplierID   uint       `json:"supplierId"`
+	SupplierName string     `json:"supplierName"`
+	Qty          float64    `json:"qty"`
+	Value        float64    `json:"value"`
+	SubmittedAt  *time.Time `json:"submittedAt"`
 }
 
 // The row statuses, as the page shows them.
@@ -267,6 +283,13 @@ func CreateMaterialsBooking(c *gin.Context) {
 			Where("item_id = ? AND status <> ?", req.ItemID, models.MaterialBookingStatusSupplierRejected).
 			Select("COALESCE(SUM(qty), 0)").Scan(&booked).Error; err != nil {
 			return err
+		}
+		direct, err := directPis(tx, []uint{req.ItemID})
+		if err != nil {
+			return err
+		}
+		for _, pi := range direct[req.ItemID] {
+			booked += pi.Qty
 		}
 		if balance := row.RequiredQty - booked; req.Qty > balance+1e-6 {
 			return errBookingOverBalance
@@ -437,6 +460,11 @@ func materialsBookingRows(db *gorm.DB, sheetIDs []uint, itemID *uint, withBookin
 		bookingsByItem[b.ItemID] = append(bookingsByItem[b.ItemID], b)
 	}
 
+	direct, err := directPis(db, ids)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, l := range lines {
 		row := materialsBookingRow{
 			ItemID: l.ItemID, CostSheetID: l.CostSheetID, OrderBookID: l.OrderBookID,
@@ -447,13 +475,30 @@ func materialsBookingRows(db *gorm.DB, sheetIDs []uint, itemID *uint, withBookin
 		row.CadConsumption, row.CadWastage = cadFigures(l)
 		row.RequiredQty = requiredQty(row.OrderQty, row.CadConsumption, row.CadWastage)
 		applyApprovedAwards(&row, awards[l.ItemID])
-		applyBookings(&row, bookingsByItem[l.ItemID], withBookings)
+		applyBookings(&row, bookingsByItem[l.ItemID], direct[l.ItemID], withBookings)
 		rows = append(rows, row)
 	}
 	if withBookings {
 		return rows, attachSubmittedPis(db, rows)
 	}
 	return rows, nil
+}
+
+// directPis is the items' PIs entered without a booking, oldest first.
+func directPis(db *gorm.DB, itemIDs []uint) (map[uint][]materialsBookingDirectPi, error) {
+	var pis []materialsBookingDirectPi
+	if err := db.Table("supplier_pi_lines AS l").
+		Select(`l.item_id, spi.id, spi.pi_number, spi.supplier_id, spi.supplier_name, l.qty, l.value, spi.submitted_at`).
+		Joins("JOIN supplier_pis AS spi ON spi.id = l.supplier_pi_id AND spi.deleted_at IS NULL").
+		Where("l.material_booking_id IS NULL AND l.item_id IN ?", itemIDs).
+		Order("l.id").Scan(&pis).Error; err != nil {
+		return nil, err
+	}
+	out := map[uint][]materialsBookingDirectPi{}
+	for _, pi := range pis {
+		out[pi.ItemID] = append(out[pi.ItemID], pi)
+	}
+	return out, nil
 }
 
 // attachSubmittedPis fills the bookings' PI (models/supplier_pi.go). A
@@ -582,8 +627,8 @@ func applyApprovedAwards(row *materialsBookingRow, awards []materialsBookingAwar
 }
 
 // applyBookings fills the row's booking columns and status from the line's
-// bookings (oldest first).
-func applyBookings(row *materialsBookingRow, bookings []models.MaterialBooking, withBookings bool) {
+// bookings (oldest first) and its PIs without one.
+func applyBookings(row *materialsBookingRow, bookings []models.MaterialBooking, direct []materialsBookingDirectPi, withBookings bool) {
 	nos := make([]string, 0, len(bookings))
 	waiting, rejected, active := false, false, 0
 	var last time.Time
@@ -609,6 +654,16 @@ func applyBookings(row *materialsBookingRow, bookings []models.MaterialBooking, 
 			row.Bookings = append(row.Bookings, toMaterialsBookingEntry(b))
 		}
 	}
+	for _, pi := range direct {
+		row.BookingQty += pi.Qty
+		active++
+		if pi.SubmittedAt != nil && pi.SubmittedAt.After(last) {
+			last = *pi.SubmittedAt
+		}
+	}
+	if withBookings {
+		row.DirectPis = direct
+	}
 	row.BookingID = models.MaterialBookingIDLabel(nos)
 	row.BookingCount = len(nos)
 	row.BalanceQty = row.RequiredQty - row.BookingQty
@@ -619,7 +674,7 @@ func applyBookings(row *materialsBookingRow, bookings []models.MaterialBooking, 
 		row.StatusDate = last.Format(time.DateOnly)
 	}
 	switch {
-	case len(bookings) == 0:
+	case len(bookings) == 0 && len(direct) == 0:
 		row.Status = materialsBookingWaitingForBooking
 	case waiting:
 		row.Status = materialsBookingWaitingSupplier

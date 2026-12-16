@@ -98,7 +98,8 @@ every local booking first. It also approves the test supplier login's company an
 it two items (the zipper and the woven label), so a booking made for them can be
 confirmed or rejected in the supplier app's Order List, and then have its PI
 sent from PI Submission. Uploading a PI document does not work locally, because
-the Firebase key is a dummy.
+the Firebase key is a dummy. Staff enter a PI that came by email or from the
+supplier's own ERP on PI Management > Add PI, with or without a booking.
 
 ## Checks
 

@@ -2,12 +2,19 @@ package models
 
 import "time"
 
-// supplier_pi.go is the proforma invoice a supplier issues in the Supplier
-// Portal for bookings it confirmed (models/material_booking.go): one PI for
-// one booking, or a bulk PI for several. It starts as a draft only the
-// supplier sees. Submitting it locks it and writes one models.PI record per
-// item, which is what PI Management and the other staff pages read; those
-// carry this PI's id in PIID and the supplier's in SupplierID.
+// supplier_pi.go is a supplier's proforma invoice. It comes in one of two
+// ways:
+//
+//   - The supplier issues it in the Supplier Portal for bookings it confirmed
+//     (models/material_booking.go): one PI for one booking, or a bulk PI for
+//     several. It starts as a draft only the supplier sees.
+//   - A merchandiser enters a PI received outside the portal (by email, from
+//     the supplier's own ERP), with or without a booking here. ReceivedVia
+//     says how it came; it is submitted at once.
+//
+// Submitting locks it and writes one models.PI record per item, which is
+// what PI Management and the other staff pages read; those carry this PI's
+// id in PIID and the supplier's in SupplierID.
 //
 // Both tables are created by AutoMigrate (config/database.go): new tables
 // with nothing to back-fill and no down path.
@@ -16,6 +23,13 @@ import "time"
 const (
 	SupplierPIStatusDraft     = "7200_spi_draft"
 	SupplierPIStatusSubmitted = "7210_spi_submitted"
+)
+
+// SupplierPI.ReceivedVia values: how a PI a merchandiser entered came in.
+const (
+	SupplierPIViaEmail       = "email"
+	SupplierPIViaSupplierERP = "supplier_erp"
+	SupplierPIViaOther       = "other"
 )
 
 // SupplierPICharge is an additional charge (freight, handling, ...).
@@ -57,20 +71,30 @@ type SupplierPI struct {
 	Remarks   string               `json:"remarks" gorm:"type:text"`
 
 	SubmittedAt *time.Time `json:"submittedAt"`
+
+	// Only on a PI a merchandiser entered; both "" on one from the portal.
+	ReceivedVia  string `json:"receivedVia" gorm:"size:20;not null;default:''"`
+	ReceivedDate string `json:"receivedDate" gorm:"size:10;not null;default:''"`
 }
 
 func (SupplierPI) TableName() string { return "supplier_pis" }
 
-// SupplierPILine is one booking on a PI, at the booking's approved price.
-// A booking is on one PI at most. Lines are replaced whenever the draft is
-// saved, so they are hard-deleted.
+// SupplierPILine is one item on a PI. MaterialBookingID is the booking it is
+// for, nil when the goods were ordered outside this system; a booking is on
+// one PI at most. From the portal UnitPrice is the approved price; on a PI a
+// merchandiser entered it is the PI's own, which may differ. Lines are
+// replaced whenever the draft is saved, so they are hard-deleted.
 type SupplierPILine struct {
-	ID                uint    `json:"id" gorm:"primaryKey"`
-	SupplierPIID      uint    `json:"supplierPiId" gorm:"column:supplier_pi_id;not null;index"`
-	MaterialBookingID uint    `json:"materialBookingId" gorm:"not null;uniqueIndex"`
-	Qty               float64 `json:"qty" gorm:"type:numeric(18,4);not null"`
-	UnitPrice         float64 `json:"unitPrice" gorm:"type:numeric(18,4);not null"`
-	Value             float64 `json:"value" gorm:"type:numeric(18,4);not null"`
+	ID                uint  `json:"id" gorm:"primaryKey"`
+	SupplierPIID      uint  `json:"supplierPiId" gorm:"column:supplier_pi_id;not null;index"`
+	ItemID            uint  `json:"itemId" gorm:"not null;default:0;index"`
+	MaterialBookingID *uint `json:"materialBookingId" gorm:"uniqueIndex"`
+	// PIItemName is what the PI calls the item, when that was noted.
+	PIItemName    string  `json:"piItemName" gorm:"column:pi_item_name;size:200;not null;default:''"`
+	ApprovedPrice float64 `json:"approvedPrice" gorm:"type:numeric(18,4);not null;default:0"`
+	Qty           float64 `json:"qty" gorm:"type:numeric(18,4);not null"`
+	UnitPrice     float64 `json:"unitPrice" gorm:"type:numeric(18,4);not null"`
+	Value         float64 `json:"value" gorm:"type:numeric(18,4);not null"`
 }
 
 func (SupplierPILine) TableName() string { return "supplier_pi_lines" }

@@ -110,6 +110,27 @@ class MaterialsBookingEntry {
   };
 }
 
+/// The line's share of a PI entered without a booking; its qty counts as
+/// booked.
+class MaterialsBookingDirectPi {
+  final int id;
+  final String piNumber;
+  final int supplierId;
+  final String supplierName;
+  final double qty;
+  final double value;
+  final String submittedAt;
+
+  MaterialsBookingDirectPi.fromJson(Map<String, dynamic> json)
+    : id = _int(json['id']),
+      piNumber = _text(json['piNumber']),
+      supplierId = _int(json['supplierId']),
+      supplierName = _text(json['supplierName']),
+      qty = _number(json['qty']),
+      value = _number(json['value']),
+      submittedAt = _text(json['submittedAt']);
+}
+
 /// One cost sheet line of the Materials Booking page. [bookings] is only
 /// filled when the line was read on its own.
 class MaterialsBookingItem {
@@ -141,6 +162,7 @@ class MaterialsBookingItem {
   final String status;
   final String statusDate;
   final List<MaterialsBookingEntry> bookings;
+  final List<MaterialsBookingDirectPi> directPis;
 
   const MaterialsBookingItem({
     required this.itemId,
@@ -168,6 +190,7 @@ class MaterialsBookingItem {
     required this.status,
     required this.statusDate,
     required this.bookings,
+    this.directPis = const [],
   });
 
   factory MaterialsBookingItem.fromJson(Map<String, dynamic> json) =>
@@ -203,6 +226,10 @@ class MaterialsBookingItem {
           for (final b in json['bookings'] as List? ?? const [])
             MaterialsBookingEntry.fromJson(b as Map<String, dynamic>),
         ],
+        directPis: [
+          for (final p in json['directPis'] as List? ?? const [])
+            MaterialsBookingDirectPi.fromJson(p as Map<String, dynamic>),
+        ],
       );
 
   /// There is still something left to book.
@@ -221,7 +248,10 @@ class MaterialsBookingItem {
     final booked = bookings
         .where((b) => b.supplierId == s.supplierId && !b.isRejected)
         .fold<double>(0, (sum, b) => sum + b.qty);
-    final left = s.awardedQty - booked;
+    final direct = directPis
+        .where((p) => p.supplierId == s.supplierId)
+        .fold<double>(0, (sum, p) => sum + p.qty);
+    final left = s.awardedQty - booked - direct;
     return bookableQty(left > 0 && left < balanceQty ? left : balanceQty);
   }
 }

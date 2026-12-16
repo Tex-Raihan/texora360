@@ -198,6 +198,11 @@ List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
   final last = item == null || item.bookings.isEmpty
       ? null
       : item.bookings.last;
+  // Without a booking, a PI may still have been entered for the line.
+  final direct = last != null || item == null || item.directPis.isEmpty
+      ? null
+      : item.directPis.last;
+  final piSubmittedAt = last?.piSubmittedAt ?? direct?.submittedAt ?? '';
   return [
     const BookingWorkflowStep(title: 'Draft', isDone: true),
     BookingWorkflowStep(
@@ -208,11 +213,11 @@ List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
     ),
     BookingWorkflowStep(
       title: 'PI Received',
-      actorName: last?.piNumber ?? '',
-      timestamp: last == null || last.piSubmittedAt.isEmpty
+      actorName: last?.piNumber ?? direct?.piNumber ?? '',
+      timestamp: piSubmittedAt.isEmpty
           ? ''
-          : formatBookingApiDate(last.piSubmittedAt),
-      isDone: last != null && last.piSubmittedAt.isNotEmpty,
+          : formatBookingApiDate(piSubmittedAt),
+      isDone: piSubmittedAt.isNotEmpty,
     ),
     const BookingWorkflowStep(title: 'PI Submit'),
   ];

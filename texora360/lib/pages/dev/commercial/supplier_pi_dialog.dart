@@ -5,9 +5,9 @@ import 'package:texora360/theme/app_text_styles.dart';
 import 'package:texora360/universalfileuploder&downloder/universal_file_downloder.dart';
 import 'package:texora360/widgets/selecting_and_copying_text.dart';
 
-/// The PI a supplier submitted in its portal (backend2 GET
-/// /supplier-pis/:id), read-only: its bookings, charges, documents, terms
-/// and remarks.
+/// A submitted PI (backend2 GET /supplier-pis/:id), from the supplier's portal
+/// or entered by staff, read-only: its items, charges, documents, terms and
+/// remarks.
 Future<void> showSupplierPiDialog(BuildContext context, FetchApi api, int id) =>
     showDialog<void>(
       context: context,
@@ -73,6 +73,12 @@ class _SupplierPiDialog extends StatelessWidget {
     final currency = _text(pi['currency']);
     String money(Object? v) => '$currency ${_number(v, minDecimals: 2)}';
     final documents = maps('documents');
+    final receivedVia = switch (pi['receivedVia']) {
+      'email' => 'Email',
+      'supplier_erp' => "Supplier's own ERP",
+      'other' => 'Other',
+      _ => 'Supplier portal',
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,12 +94,19 @@ class _SupplierPiDialog extends StatelessWidget {
             _field('Valid Until', _text(pi['validUntil'])),
             _field('Delivery Date', _text(pi['deliveryDate'])),
             _field('Payment Term', _text(pi['paymentTerm'])),
+            _field('Received Via', receivedVia),
+            if (_text(pi['enteredBy']) != '-') ...[
+              _field('Receive Date', _text(pi['receivedDate'])),
+              _field('Entered By', _text(pi['enteredBy'])),
+            ],
           ],
         ),
         const SizedBox(height: 16),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: DataTable(
+            columnSpacing: 20,
+            horizontalMargin: 8,
             columns: [
               for (final label in const [
                 'Booking ID',
@@ -101,7 +114,8 @@ class _SupplierPiDialog extends StatelessWidget {
                 'Item Name',
                 'Booking Qty',
                 'PI Qty',
-                'Unit Price',
+                'Approved Price',
+                'PI Price',
                 'PI Value',
               ])
                 DataColumn(label: Text(label, style: AppTextStyles.fieldLabel)),
@@ -111,11 +125,18 @@ class _SupplierPiDialog extends StatelessWidget {
                 DataRow(
                   cells: [
                     for (final value in [
-                      _text(l['bookingNo']),
+                      _text(l['bookingNo']) == '-'
+                          ? 'No booking'
+                          : _text(l['bookingNo']),
                       _text(l['usn']),
-                      _text(l['itemName']),
-                      '${_number(l['bookingQty'])} ${l['unit'] ?? ''}',
+                      _text(l['piItemName']) == '-'
+                          ? _text(l['itemName'])
+                          : '${l['itemName']} (${l['piItemName']})',
+                      _text(l['bookingNo']) == '-'
+                          ? '-'
+                          : '${_number(l['bookingQty'])} ${l['unit'] ?? ''}',
                       '${_number(l['qty'])} ${l['unit'] ?? ''}',
+                      _number(l['approvedPrice'], minDecimals: 2),
                       _number(l['unitPrice'], minDecimals: 2),
                       _number(l['value'], minDecimals: 2),
                     ])

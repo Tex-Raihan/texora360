@@ -7,6 +7,7 @@ import '../../../theme/app_text_styles.dart';
 import '../../../utility/responsive.dart';
 import '../../../widgets/page_layout.dart';
 import '../../../widgets/selecting_and_copying_text.dart';
+import '../commercial/supplier_pi_dialog.dart';
 import 'booking_workflow_widgets.dart';
 
 /// Books one Materials Booking line with one of its approved suppliers, and
@@ -155,6 +156,27 @@ class _CreateBookingPageState extends State<CreateBookingPage> {
                     BookingCard(
                       title: 'Bookings (${item.bookings.length})',
                       child: BookingEntriesTable(item: item),
+                    ),
+                  ],
+                  if (item.directPis.isNotEmpty) ...[
+                    gap,
+                    BookingCard(
+                      title: 'PIs without booking (${item.directPis.length})',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final pi in item.directPis)
+                            TextButton(
+                              onPressed: () =>
+                                  showSupplierPiDialog(context, _api, pi.id),
+                              child: Text(
+                                '${pi.piNumber} · ${pi.supplierName} · '
+                                '${formatBookingQty(pi.qty)} ${item.unit} · '
+                                '${formatBookingMoney(pi.value, item.currency)}',
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ],

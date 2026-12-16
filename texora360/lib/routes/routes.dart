@@ -473,7 +473,13 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/dev/pi-management/add',
       pageBuilder: (context, state) =>
-          NoTransitionPage(child: const AddPiPage()),
+          NoTransitionPage(
+            child: AddPiPage(
+              // Opened for other rows, the form starts over.
+              key: ValueKey(state.uri.toString()),
+              lines: (state.uri.queryParameters['lines'] ?? '').split(','),
+            ),
+          ),
     ),
     GoRoute(
       path: '/dev/pi-management',

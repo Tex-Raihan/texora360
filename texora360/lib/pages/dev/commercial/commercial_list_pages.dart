@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:texora360/widgets/buttons.dart';
+import 'package:go_router/go_router.dart';
 import 'package:texora360/services/fetchapi.dart';
 import 'package:texora360/theme/app_colors.dart';
 import 'package:texora360/theme/app_text_styles.dart';
@@ -54,6 +56,16 @@ class PiManagementListPage extends StatelessWidget {
     title: 'PI Management',
     pageKey: 'pi_management',
     path: '/pis/list',
+    action: PrimaryButton(
+      label: 'Add PI',
+      icon: Icons.add,
+      iconLeading: true,
+      backgroundColor: const Color(0xFF171717),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      borderRadius: 5,
+      fontSize: 12,
+      onPressed: () => context.go('/dev/pi-management/add'),
+    ),
     onRowTap: (context, api, row) {
       if (row['supplierPiId'] case final num id) {
         showSupplierPiDialog(context, api, id.toInt());
@@ -150,6 +162,9 @@ class _ServerListScreen extends StatefulWidget {
   final List<_Col> columns;
   final void Function(BuildContext, FetchApi, Map<String, dynamic>)? onRowTap;
 
+  /// A button next to the search box.
+  final Widget? action;
+
   const _ServerListScreen({
     required this.api,
     required this.title,
@@ -157,6 +172,7 @@ class _ServerListScreen extends StatefulWidget {
     required this.path,
     required this.columns,
     this.onRowTap,
+    this.action,
   });
 
   @override
@@ -223,6 +239,7 @@ class _ServerListScreenState extends State<_ServerListScreen> {
                           controller: _searchController,
                           onChanged: (v) => setState(() => _search = v),
                         ),
+                        ?widget.action,
                         NotificationIconButton(onTap: () {}),
                         ChatIconButton(onTap: () {}),
                       ],

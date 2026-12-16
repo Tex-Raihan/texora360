@@ -368,8 +368,8 @@ func RegisterRoutes(router *gin.Engine, db *gorm.DB) {
 		// Server-side filtered ERP lists (controllers/server_lists.go):
 		// <list>, <list>/values, <list>/export next to each existing list.
 		controllers.MountServerLists(protected)
-		// A PI a supplier submitted, opened from PI Management.
-		protected.GET("/supplier-pis/:id", controllers.GetSupplierPi)
+		// Suppliers' PIs for staff (controllers/staff_pi_controller.go).
+		controllers.MountStaffPis(protected)
 		// Materials Booking (controllers/materials_booking_controller.go).
 		controllers.MountMaterialsBooking(protected)
 		// Server-side filtered Suppliers List (internal/platform/listquery).

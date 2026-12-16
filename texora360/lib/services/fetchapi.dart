@@ -25,6 +25,7 @@ import '../model/cost_sheet/material_master_list.dart';
 import '../model/efficiency/efficiency_other.dart';
 import '../model/efficiency/efficiency_req_model.dart';
 import '../model/list_query/list_query.dart';
+import '../model/materials_booking/awaiting_pi_model.dart';
 import '../model/materials_booking/materials_booking_model.dart';
 import '../model/monthly_capacity/monthly_capacity_configuration_model.dart';
 import '../model/monthly_capacity/monthly_capacity_model.dart';
@@ -1807,7 +1808,30 @@ class FetchApi {
     return _decodeOrThrow(response) as Map<String, dynamic>;
   }
 
-  /// GET /supplier-pis/:id — a PI a supplier submitted, for staff.
+  /// GET /supplier-pis/awaiting — what a supplier's PI can be entered for.
+  Future<List<AwaitingPi>> fetchAwaitingPis() async {
+    final response = await _authorizedRequest(
+      'GET',
+      apiUri('/supplier-pis/awaiting'),
+    );
+    return [
+      for (final row in _decodeOrThrow(response) as List)
+        AwaitingPi.fromJson(row as Map<String, dynamic>),
+    ];
+  }
+
+  /// POST /supplier-pis — enters a PI received outside the supplier's portal.
+  Future<Map<String, dynamic>> createSupplierPi(Map<String, dynamic> pi) async {
+    final response = await _authorizedRequest(
+      'POST',
+      apiUri('/supplier-pis'),
+      headers: _jsonHeaders,
+      body: jsonEncode(pi),
+    );
+    return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
+  /// GET /supplier-pis/:id — a submitted PI, for staff.
   Future<Map<String, dynamic>> fetchSupplierPi(int id) async {
     final response = await _authorizedRequest('GET', apiUri('/supplier-pis/$id'));
     return _decodeOrThrow(response) as Map<String, dynamic>;

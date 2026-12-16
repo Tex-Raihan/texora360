@@ -263,7 +263,6 @@ own.
 | POST | `/supplier-portal/pi-submissions` | saves a new PI: a draft, or sent with `"submit": true` |
 | GET | `/supplier-portal/pi-submissions/:id` | one PI |
 | PUT | `/supplier-portal/pi-submissions/:id` | saves, or sends, a draft |
-| GET | `/supplier-pis/:id` | staff: a sent PI (a draft is a 404) |
 
 - A booking's `piStatus` is `Pending PI`, `Draft` or `Submitted`. A booking is
   on one PI at most, drafts included (409 `booking_has_pi`).
@@ -280,3 +279,29 @@ own.
   PI Management (`/pis/list`) reads. Charges are only on the PI itself, not in
   those records' value. The cost sheet's PI price, qty and value are not filled.
 - Staff can't approve or return a PI yet.
+
+### PIs entered by staff
+
+Some suppliers take the order in their own ERP or email the PI. Staff enter
+those on Add PI (`controllers/staff_pi_controller.go`), with or without a
+booking. All three calls need a staff login; the first two cover the cost
+sheets the caller may see.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/supplier-pis/awaiting` | bookings without a PI, and (`bookingId` 0) what is left to book per approved supplier |
+| POST | `/supplier-pis` | enters a PI; it is submitted at once, there is no draft |
+| GET | `/supplier-pis/:id` | a submitted PI, from either side (a supplier's draft is a 404) |
+
+- An item needs a CEO-approved price, CAD approval, and that supplier among its
+  approved ones, as for a booking.
+- Required: supplier, PI number, PI date, receive date, `receivedVia` (`email`,
+  `supplier_erp`, `other`), payment term, and the qty and value of each item.
+- The PI's own price and qty are kept, even over the approved price or the
+  balance; the approved price is stored next to them.
+- The qty of a PI without a booking counts as booked, so the same goods are not
+  booked again. The Materials Booking detail lists such PIs in `directPis`.
+- A booking still waiting on the supplier is confirmed by entering its PI. A
+  rejected booking, or one with a PI (409), is refused.
+- The supplier sees the PI on its booking, without `remarks`. It does not see a
+  PI without a booking.
