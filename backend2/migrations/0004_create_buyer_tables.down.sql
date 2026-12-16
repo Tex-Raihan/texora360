@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS public.buyer_materials CASCADE;
+DROP TABLE IF EXISTS public.buyer_size_lists CASCADE;
+DROP TABLE IF EXISTS public.buyer_audit_compliances CASCADE;
+DROP TABLE IF EXISTS public.buyer_sample_details CASCADE;
+DROP TABLE IF EXISTS public.buyer_shipping_destinations CASCADE;
+DROP TABLE IF EXISTS public.buyer_bank_infos CASCADE;
+DROP TABLE IF EXISTS public.buyer_business_infos CASCADE;
+DROP TABLE IF EXISTS public.buyer_brands CASCADE;
+DROP TABLE IF EXISTS public.buyers CASCADE;

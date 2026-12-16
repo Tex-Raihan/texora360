@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Texora 360 — Supplier</title>
+  <script>
+    // This file is served from Flutter's asset bundle, but the asset path is
+    // an implementation detail. Keep relative links anchored to this folder,
+    // then show the supplier app's clean root URL in the address bar.
+    (function () {
+      var assetMarker = '/assets/';
+      var markerIndex = window.location.pathname.indexOf(assetMarker);
+      if (markerIndex === -1) return;
+
+      var base = document.createElement('base');
+      base.href = new URL('.', window.location.href).href;
+      document.head.appendChild(base);
+
+      var appRoot = window.location.pathname.slice(0, markerIndex) || '/';
+      window.history.replaceState(null, '', appRoot);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="supplier_landing_page.css?v=35">
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Texora 360 home">
+        <img src="../../assets/images/Logo%25202%2520for%2520log.png" alt="Texora 360 ERP Solutions">
+      </a>
+      <nav class="nav-pill" aria-label="Main navigation">
+        <a href="#">Home</a><a href="#services">Services</a><a href="#about">About Us</a><a href="#supplier">Become a Supplier</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-button" href="../auth/supplier_login.html?v=8">Login</a>
+        <a class="nav-button primary" href="../../../index.html#/supplier/signup">Book a Demo</a>
+      </div>
+    </header>
+
+    <main class="hero">
+      <section class="hero-copy">
+        <h1>
+          <span class="make-better">Make better</span><br>
+          <span class="things">things</span><span class="with-us"> with us.</span>
+        </h1>
+        <p>We partner with thoughtful manufacturers to bring beautifully made everyday garments to more wardrobes, with clarity at every step.</p>
+        <div class="hero-actions">
+          <a class="hero-button primary" href="../../../index.html#/supplier/signup">Get started <img class="arrow" src="../../assets/images/ArrowUpRight.png" alt=""></a>
+          <a class="hero-button" href="#process">Explore partnership</a>
+        </div>
+      </section>
+
+      <section class="hero-visual" aria-label="Texora apparel showcase">
+        <img class="hero-image" src="../../assets/images/Hero_1.png" alt="Outerwear and jersey apparel collections">
+      </section>
+    </main>
+  </div>
+
+  <section class="partnership" id="process">
+    <div class="partnership-inner">
+      <header class="partnership-heading">
+        <p class="section-kicker">01 — THE PARTNERSHIP</p>
+        <h2>Good production begins with a<br><span>clear</span> process.</h2>
+      </header>
+
+      <div class="partnership-cards">
+        <article class="partnership-card">
+          <p class="step-number">01</p>
+          <div>
+            <h3>Introduce your craft</h3>
+            <p>Tell us about your factory, categories, capabilities, certifications, and production capacity.</p>
+          </div>
+        </article>
+        <article class="partnership-card">
+          <p class="step-number">02</p>
+          <div>
+            <h3>Meet the product team</h3>
+            <p>If there’s a match, we’ll review your work together and align on quality, pricing, and lead times.</p>
+          </div>
+        </article>
+        <article class="partnership-card">
+          <p class="step-number">03</p>
+          <div>
+            <h3>Build the first run</h3>
+            <p>We begin with a considered pilot, then plan dependable repeat production together.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="values" id="about">
+    <div class="values-inner">
+      <div class="values-copy">
+        <p class="values-kicker">02 — WHAT WE VALUE</p>
+        <h2>A good fit is about<br>more than a great<br>sample.</h2>
+        <p class="values-intro">Our supply network is built for long-term collaboration. We look for partners who share our care for people, product, and pace.</p>
+      </div>
+
+      <div class="values-list">
+        <article class="value-item">
+          <img class="value-check" src="../../assets/images/02.png" alt="">
+          <div>
+            <h3>Proven quality systems</h3>
+            <p>Consistent construction, reliable inspection, and a commitment to getting the details right.</p>
+          </div>
+        </article>
+        <article class="value-item">
+          <img class="value-check" src="../../assets/images/02.png" alt="">
+          <div>
+            <h3>Responsible working conditions</h3>
+            <p>Safe, respectful workplaces and transparent employment practices are non-negotiable.</p>
+          </div>
+        </article>
+        <article class="value-item">
+          <img class="value-check" src="../../assets/images/02.png" alt="">
+          <div>
+            <h3>Clear communication</h3>
+            <p>We value early flags, practical problem-solving, and dependable information from sampling through delivery.</p>
+          </div>
+        </article>
+        <article class="value-item">
+          <img class="value-check" src="../../assets/images/02.png" alt="">
+          <div>
+            <h3>Scalable capability</h3>
+            <p>We typically work with partners able to support runs of 300+ units per style, with flexibility by category.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="connect" id="supplier">
+    <div class="connect-inner">
+      <article class="connect-card">
+        <div class="connect-card-copy">
+          <p class="connect-kicker">READY TO CONNECT?</p>
+          <h2>Let's make the next<br>collection together.</h2>
+          <p class="connect-copy">Your application takes around 10 minutes. A member of our supply team will follow up within 10 business days.</p>
+        </div>
+        <a class="connect-button" href="../../../index.html#/supplier/signup">Start your application <span>↗</span></a>
+      </article>
+
+      <div class="faq-list" aria-label="Supplier frequently asked questions">
+        <details class="faq-item">
+          <summary>
+            <span>How much does it cost to become a supplier?</span>
+            <span class="faq-plus" aria-hidden="true"></span>
+          </summary>
+          <p>There is no fee to submit a supplier application.</p>
+        </details>
+        <details class="faq-item">
+          <summary>
+            <span>How are orders assigned to my factory?</span>
+            <span class="faq-plus" aria-hidden="true"></span>
+          </summary>
+          <p>Orders are matched according to category expertise, capacity, quality, pricing, and lead time.</p>
+        </details>
+        <details class="faq-item">
+          <summary>
+            <span>When and how do I get paid?</span>
+            <span class="faq-plus" aria-hidden="true"></span>
+          </summary>
+          <p>Payment terms are confirmed with your team before the first production order begins.</p>
+        </details>
+        <details class="faq-item">
+          <summary>
+            <span>What product categories do you source?</span>
+            <span class="faq-plus" aria-hidden="true"></span>
+          </summary>
+          <p>We work across selected apparel categories based on current collection requirements.</p>
+        </details>
+        <details class="faq-item">
+          <summary>
+            <span>Do I need existing certifications?</span>
+            <span class="faq-plus" aria-hidden="true"></span>
+          </summary>
+          <p>Requirements vary by product and market; include all current certifications in your application.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="footer-content">
+      <section class="footer-brand">
+        <img class="footer-logo" src="../../assets/images/Logo%25202%2520for%2520log.png" alt="Texora 360 ERP Solutions">
+        <p>The all-in-one ERP solution for modern enterprises. Built for scale, designed for precision.</p>
+        <nav class="social-links" aria-label="Social media">
+          <a href="#" aria-label="Facebook"><img src="../../assets/images/FacebookLogo.png" alt=""></a>
+          <a href="#" aria-label="YouTube"><img src="../../assets/images/YoutubeLogo.png" alt=""></a>
+          <a href="#" aria-label="Instagram"><img src="../../assets/images/InstagramLogo.png" alt=""></a>
+          <a href="#" aria-label="LinkedIn"><img src="../../assets/images/LinkedinLogo.png" alt=""></a>
+        </nav>
+      </section>
+
+      <nav class="footer-column" aria-label="Quick links">
+        <h2>Quick Links</h2>
+        <a href="#">Home</a>
+        <a href="#services">Services</a>
+        <a href="#about">About</a>
+      </nav>
+
+      <nav class="footer-column footer-services" aria-label="Services">
+        <h2>Services</h2>
+        <a href="#">Dynamic Costing &amp; Approvals</a>
+        <a href="#">Strategic Sourcing &amp; Procurement</a>
+        <a href="#">Financial &amp; Order Management</a>
+        <a href="#">Production &amp; Inventory Control</a>
+        <a href="#">Business Intelligence &amp; Reporting</a>
+      </nav>
+
+      <section class="footer-column footer-contact">
+        <h2>Contact Info</h2>
+        <a href="tel:+15551234567"><img src="../../assets/images/Frame.png" alt=""><span>+1 (555) 123-4567</span></a>
+        <a href="mailto:hello@elegance.com"><img src="../../assets/images/message.png" alt=""><span>hello@elegance.com</span></a>
+        <p><img src="../../assets/images/Frame%2520(2).png" alt=""><span>123 Luxury Ave, Suite 100 New York, NY 10001</span></p>
+      </section>
+    </div>
+
+    <div class="footer-logo-mask" role="img" aria-label="Texora 360 ERP Solutions filled with an aerial factory photograph"></div>
+  </footer>
+</body>
+</html>

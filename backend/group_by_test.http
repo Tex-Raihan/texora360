@@ -1,0 +1,130 @@
+#######################
+GET http://localhost:8080/api/products/items?category=fabrics&item_name=100% Cotton Solid dyed
+
+{
+  "category": "fabrics",
+  "item_name": "100% Cotton Solid dyed"
+}
+
+############################
+# POST http://localhost:8080/api/v0.1/login
+
+
+POST http://localhost:8080/api/v0.1/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "<password>",
+  "role": "CEO"
+}
+
+################################
+POST http://localhost:8080/api/dynamic_filtering
+Content-Type: application/json
+
+{
+  "category": "fabric",
+  "item": "100% COTTON SOLID OXFORD",
+  "buyer": "Redtape"
+}
+
+
+#################################
+POST http://localhost:8080/api/group_products/details
+Content-Type: application/json
+
+{
+  "items": ["100% COTTON SOLID OXFORD"]
+}
+
+
+#################################
+POST http://localhost:8080/api/products/filter
+Content-Type: application/json
+
+{
+  "category": "fabric",
+  "buyer": "Redtape"
+}
+
+#######################################
+
+POST http://localhost:8080/api/v0.1/group_items/re_insert
+Content-Type: application/json
+Authorization: Bearer <token>
+
+#######################################
+
+POST http://localhost:8080/api/v0.1/pq/insert
+Content-Type: application/json
+Authorization: Bearer <token>
+
+#######################################
+
+POST http://localhost:8080/api/merchant_dashboard/calculate
+
+############################################
+GET http://localhost:8080/api/merchant_dashboard
+
+
+############################################
+POST http://localhost:8080/api/merchant_dashboard/audit
+
+
+############################################
+GET http://localhost:8080/api/users
+
+###############################################
+
+GET http://localhost:8080/api/short_products
+
+
+###############################################
+GET http://localhost:8080/api/v0.1/task_count
+
+###############################################
+GET http://localhost:8080/api/updates/stream
+
+
+
+###############################################
+
+GET http://localhost:8080/api/v0.1/filter/dropdown?model=pi_data&field=pi_number
+
+###############################################
+
+GET http://localhost:8080/api/filter/dropdown?model=pi_data&field=status
+
+#################################################
+GET http://localhost:8080/api/filter/dropdown?model=product&field=fabrics.status
+
+#################################################
+GET http://localhost:8080/api/filter/dropdown?model=product&field=fabrics.supplierdatamodel.status
+
+#################################################
+GET http://localhost:8080/api/filter/dropdown?model=supplier_matching&field=consumption
+
+#################################################
+POST http://localhost:8080/api/filter
+Content-Type: application/json
+
+{
+  "model": "product",
+  "filters": {
+    "buyer": "Allen",
+    "fabrics.status": "500_pi_send"
+  }
+}
+
+#################################################
+POST http://localhost:8080/api/filter/options
+Content-Type: application/json
+
+{
+  "model": "product",
+  "filters": {
+		    "buyer": "Allen"
+		   },
+  "fields": ["status", "style", "fabrics.status"]
+}

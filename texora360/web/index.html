@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="A new Flutter project.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="texora360">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>texora360</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!--
+    Auth gate. Runs before flutter_bootstrap.js so an unauthenticated visitor
+    never downloads/boots the app: they land on web/auth/login.html instead,
+    which posts to backend2's /login and comes back here with a session.
+
+    The key it looks for is the one shared_preferences uses on web — every
+    key prefixed `flutter.` in localStorage — so this agrees exactly with
+    what AuthStorage (lib/services/auth_storage.dart) reads at startup.
+  -->
+  <script>
+    (function () {
+      // The exempt route: /#/dev, the widgets playground (WidgetsViewPage,
+      // routes/routes.dart). Children are NOT exempt — /#/dev/order-book and
+      // the rest still need a session. Routes are hash-based here (no
+      // usePathUrlStrategy), so the route is whatever follows the '#'.
+      // (The external supplier pages are a separate app now: texora_supplier.)
+      var EXEMPT_ROUTES = ['/dev'];
+      function currentRoute() {
+        var route = window.location.hash.replace(/^#/, '');
+        return route.split('?')[0].replace(/\/$/, '');
+      }
+      function isExemptRoute() {
+        return EXEMPT_ROUTES.indexOf(currentRoute()) !== -1;
+      }
+
+      try {
+        if (isExemptRoute()) return;
+        if (localStorage.getItem('flutter.auth_access_token') === null) {
+          window.location.replace('auth/login.html');
+        }
+      } catch (e) {
+        // Storage blocked (private mode, etc.) — let the app load and handle it.
+      }
+    })();
+  </script>
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

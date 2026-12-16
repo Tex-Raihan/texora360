@@ -1,0 +1,251 @@
+GET http://localhost:8080/api/dropdown_filter?type=price
+
+
+##############
+
+GET http://localhost:8080/api/user/name/c277788a-507e-4397-9875-830260b608bb
+
+###########
+
+##############
+
+GET http://localhost:8080/api/multipi_data/121
+
+
+
+##############
+
+DELETE http://localhost:8080/api/pi_delete/2
+###########
+
+##############
+
+GET http://localhost:8080/api/products/151
+
+###########
+
+
+GET http://localhost:8080/api/products/multipi_data
+##############
+
+GET http://localhost:8080/api/report
+
+###########
+
+POST http://localhost:8080/api/fabrics?product_id=159
+
+###################
+
+GET http://localhost:8080/api/products/orderno
+
+########################
+
+
+GET http://localhost:8080/api/products/product_info?order_no=G25-26&supplier=Akij Textile Mills Ltd
+
+########################
+
+GET http://localhost:8080/api/products/itemdata?order_no=G25-146&category=fabrics&item_name=fabric 1&supplier=zeba
+
+#######################
+POST http://localhost:8080/api/v0.1/login
+Content-Type: application/json
+
+{
+ 
+  "email": "user@example.com",
+  "password": "<password>",
+  "role": "Merchandiser"
+}
+
+#### Task Count 
+GET http://localhost:8080/api/v0.1/task_count
+
+#######
+GET http://localhost:8080/api/products
+
+
+############# product Assigned test ####################
+PUT http://localhost:8080/api/products/1/assignments
+content-type: application/json
+
+{
+  "assignedTo": [
+    {
+      "id": 2,
+      "name": "Zeba",
+      "role": "Merchendiser"
+    },
+    {
+      "id": 3,
+      "name": "Esrat",
+      "role": "Audit"
+    }
+  ]
+}
+
+####### Get product Assign #############
+GET http://localhost:8080/api/products/1/assignments
+
+
+
+############### dashboard filter ################
+GET http://localhost:8080/api/dropdown_filter?type=status&q=a //without query will show all the data
+
+#user_create
+# POST http://localhost:8080/api/user HTTP/1.1
+# content-type: application/json
+
+# {
+#     "name": "Loom360",
+#     "address": "mirpur, dhaka-1216",
+#     "companyName": "GoodEarth Apparels Limited",
+#     "email": "user@example.com",
+#     "password" : "<password>",
+#     "image_url" : "",
+#     "status" : "active",
+#     "role":"SuperAdmin",
+#     "phone_number" : "",
+#     "visibility": true
+# }
+
+GET http://localhost:8080/api/products
+####################### LOOM TEST ############################
+
+
+# POST http://localhost:8080/api/activity HTTP/1.1
+# content-type: application/json
+
+# {
+#     "name": "Texora360",
+#     "address": "mirpur, dhaka-1216",
+#     "companyName": "GoodEarth Apparels Limited",
+#     "email": "user@example.com",
+#     "password" : "<password>",
+#     "image_url" : "",
+#     "status" : "active",
+#     "role":"SuperAdmin",
+#     "phone_number" : "",
+#     "google_client_id": "123456",
+#     "visibility": true
+# }
+
+
+# # GET http://localhost:8080/api/products
+
+# POST http://localhost:8080/api/products
+# Content-Type: application/json
+
+# {
+#     "orderID": "1111",
+#     "buyer": "Sanjana",
+#     "style":"style-322",
+#     "season": "Rainy",
+#     "item": "RainCoat",
+#     "qty": "20",
+#     "shipment": "2025-05-20",
+#     "pcddate": "2025-05-19",
+#     "fob": "fob",
+#     "cm": "cm",
+#     "totalColor": "3",
+#     "smv": "smv",
+#     "epm": "epm",
+#     "payTeam": "payTeam",
+#     "assign": "none",
+#     "status": "draft",
+#     "visibility": true,
+
+#     "fabrics": [
+#     { "usn": "ABC-123", "item": "RainCoat", "description": "test", "qty": "10" },
+#     { "usn": "ABC-231", "item": "Gown", "description": "test", "qty": "13" },
+#     { "usn": "ABC-213", "item": "RainCoat", "description": "test", "qty": "14" }
+#   ],
+
+#   "trims": [
+#      { "usn": "ABC-123", "item": "Sari", "description": "test", "qty": "10" },
+#     { "usn": "ABC-231", "item": "RainCoat", "description": "test", "qty": "13" },
+#     { "usn": "ABC-213", "item": "RainCoat", "description": "test", "qty": "14" }
+#   ],
+
+#   "packing": [
+#     { "usn": "ABC-123", "item": "RainCoat", "description": "test", "qty": "10" },
+#     { "usn": "ABC-231", "item": "Gown", "description": "test", "qty": "13" },
+#     { "usn": "ABC-213", "item": "RainCoat", "description": "test", "qty": "14" }
+#   ],
+#   "suppliers": [
+#     { "supplierName": "ABC Textiles", "OfferPrice": "2250", "Status": "Approve" },
+#     { "supplierName": "BCA Textiles", "OfferPrice": "3450" , "Status": "Pending"},
+#     { "supplierName": "CAB Textiles", "OfferPrice": "3250", "Status": "Approve" }
+#   ],
+
+  "activities": [
+    {
+      "type": "status_change",
+      "status": "draft",
+      "activity": "Created new product in draft",
+      "entity_id": 0,
+      "entity_type": "Product"
+    },
+    {
+      "type": "comment",
+      "status": "draft",
+      "activity": "Initial draft for review",
+      "entity_id": 0,
+      "entity_type": "Product",
+      "comments": [
+        {
+          "id": 1,
+          "activity_id": 0,
+          "text": "Needs more fabric details",
+          "created_at": "2025-05-28T10:00:00Z"
+        }
+      ]
+    }
+  ]
+  
+#   },
+
+  # {
+  #   "orderID": "121",
+  #   "buyer": "Zeba",
+  #   "style":"style-123",
+  #   "season": "summer",
+  #   "item": "Shirt",
+  #   "qty": "20",
+  #   "shipment": "2025-05-20",
+  #   "pcddate": "2025-05-19",
+  #   "fob": "fob",
+  #   "cm": "cm",
+  #   "totalColor": "3",
+  #   "smv": "smv",
+  #   "epm": "epm",
+  #   "payTeam": "payTeam",
+  #   "assign": "none",
+  #   "status": "pending",
+  #   "visibility": true,
+
+  #    "fabrics": [
+  #   { "usn": "ABC-123", "item": "shirt", "description": "test", "qty": "10" },
+  #   { "usn": "ABC-231", "item": "Gown", "description": "test", "qty": "13" },
+  #   { "usn": "ABC-213", "item": "shirt2", "description": "test", "qty": "14" }
+   
+  # ],
+  # "trims": [
+  #    { "usn": "ABC-123", "item": "shirt", "description": "test", "qty": "10" },
+  #   { "usn": "ABC-231", "item": "Gown", "description": "test", "qty": "13" },
+  #   { "usn": "ABC-213", "item": "shirt2", "description": "test", "qty": "14" }
+  # ],
+  # "packing": [
+  #   { "usn": "ABC-123", "item": "shirt", "description": "test", "qty": "10" },
+  #   { "usn": "ABC-231", "item": "Gown", "description": "test", "qty": "13" },
+  #   { "usn": "ABC-213", "item": "shirt2", "description": "test", "qty": "14" }
+  # ],
+  # "suppliers": [
+  #   { "supplierName": "ABC Textiles", "OfferPrice": "2250", "Status": "Approve" },
+  #   { "supplierName": "BCA Textiles", "OfferPrice": "3450" , "Status": "Pending"},
+  #   { "supplierName": "CAB Textiles", "OfferPrice": "3250", "Status": "Approve" }
+  # ]
+  # },
+
+
+####################### LOOM TEST #############################

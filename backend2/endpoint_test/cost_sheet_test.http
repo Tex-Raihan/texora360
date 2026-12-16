@@ -1,0 +1,117 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### Every route below requires a token — see login_test.http for details.
+### Uses the seeded dev account (internal/devseed) so this file works with
+### no setup.
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### List cost sheet summaries (Development list, draft only)
+GET {{host}}/api/{{version}}/cost-sheets/summary?status=125_dn_draft
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Create a cost sheet (Add Development Costing dialog)
+# @name createCostSheet
+POST {{host}}/api/{{version}}/cost-sheets
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyer": "Test Buyer",
+  "style": "SEFRT2134",
+  "qty": 5000,
+  "season": "SS26",
+  "item": "T-Shirt",
+  "pack": 5,
+  "packQty": 25000,
+  "plannedline": 2,
+  "commercial": 3.5,
+  "additionalEff": 1.2,
+  "dnSupportingManpower": 0.5,
+  "mcCost": 12.75,
+  "buying": 2.0,
+  "salesContract": "",
+  "payTeam": "TT 50/50",
+  "status": "125_dn_draft",
+  "imagePath": ["https://example.com/style1.jpg"],
+  "thumbnailPath": "https://example.com/style1-thumb.jpg",
+  "thumbnailName": "style1-thumb.jpg",
+  "imageTach": "",
+  "moq": 500,
+  "noOfColor": "3",
+  "sampleQty": 10,
+  "devType": "New Development",
+  "orderLeadTime": "45",
+  "washType": "Normal Wash"
+}
+
+### Get the cost sheet created above
+GET {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Full replace (PUT) the cost sheet created above
+PUT {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyer": "Test Buyer",
+  "style": "SEFRT2134",
+  "qty": 6000,
+  "season": "SS26",
+  "item": "T-Shirt",
+  "pack": 5,
+  "packQty": 30000,
+  "plannedline": 2,
+  "commercial": 4.0,
+  "additionalEff": 1.2,
+  "dnSupportingManpower": 0.5,
+  "mcCost": 12.75,
+  "buying": 2.0,
+  "salesContract": "",
+  "payTeam": "TT 50/50",
+  "status": "125_dn_draft",
+  "imagePath": ["https://example.com/style1.jpg"],
+  "thumbnailPath": "https://example.com/style1-thumb.jpg",
+  "thumbnailName": "style1-thumb.jpg",
+  "imageTach": "",
+  "moq": 600,
+  "noOfColor": "3",
+  "sampleQty": 10,
+  "devType": "New Development",
+  "orderLeadTime": "45",
+  "washType": "Normal Wash"
+}
+
+### Partial update (PATCH) — just the status, nothing else should change
+PATCH {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "125_dn_approved",
+  "changeReason": "Approved by CEO"
+}
+
+### Confirm the PATCH kept everything else intact (qty 6000, style unchanged)
+GET {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Delete the cost sheet created above
+DELETE {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Confirm it's gone (expect 404)
+GET {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json

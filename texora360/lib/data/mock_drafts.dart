@@ -1,0 +1,31 @@
+import '../models/draft_row_model.dart';
+
+/// Mock draft-list rows for UI development, mirroring the provided mockup.
+final List<DraftRow> mockDrafts = [
+  const DraftRow(fileId: 'DRF-101', fileName: 'New Order', buyer: 'RedTape', style: 'RFS6322', factory: 'GoodEarth', fob: '\$4.54', smv: '20', cm: '\$2.54'),
+  const DraftRow(fileId: 'DRF-102', fileName: 'Repeat Order', buyer: 'BlueSky', style: 'RFS6323', factory: 'GreenFields', fob: '\$5.00', smv: '15', cm: '\$3.00'),
+  const DraftRow(fileId: 'DRF-103', fileName: 'Dev to convert costing', buyer: 'GoldLine', style: 'RFS6324', factory: 'FreshStart', fob: '\$6.75', smv: '25', cm: '\$5.00'),
+  const DraftRow(fileId: 'DRF-104', fileName: 'Add PO', buyer: 'SkyHigh', style: 'RFS6325', factory: 'BlueWave', fob: '\$3.80', smv: '10', cm: '\$1.80'),
+  const DraftRow(fileId: 'DRF-105', fileName: 'New Order', buyer: 'QuickStep', style: 'RFS6326', factory: 'FutureVision', fob: '\$7.20', smv: '30', cm: '\$4.20'),
+  const DraftRow(fileId: 'DRF-106', fileName: 'Repeat Order', buyer: 'EcoGreen', style: 'RFS6327', factory: 'StartPoint', fob: '\$4.99', smv: '22', cm: '\$3.99'),
+  const DraftRow(fileId: 'DRF-107', fileName: 'New Order', buyer: 'StarTrack', style: 'RFS6328', factory: 'NextGen', fob: '\$8.99', smv: '18', cm: '\$6.99'),
+  const DraftRow(fileId: 'DRF-108', fileName: 'Dev to convert costing', buyer: 'PeakPoint', style: 'RFS6329', factory: 'TruePath', fob: '\$4.20', smv: '12', cm: '\$2.20'),
+  const DraftRow(fileId: 'DRF-109', fileName: 'New Order', buyer: 'BrightIdea', style: 'RFS6330', factory: 'Visionary', fob: '\$5.75', smv: '17', cm: '\$3.75'),
+  const DraftRow(fileId: 'DRF-110', fileName: 'Repeat Order', buyer: 'AlphaCore', style: 'RFS6331', factory: 'UrbanSpace', fob: '\$6.10', smv: '14', cm: '\$4.10'),
+  const DraftRow(fileId: 'DRF-111', fileName: 'Add PO', buyer: 'VividColor', style: 'RFS6332', factory: 'SummitPeak', fob: '\$9.15', smv: '19', cm: '\$7.15'),
+  const DraftRow(fileId: 'DRF-112', fileName: 'New Order', buyer: 'MightyGoods', style: 'RFS6333', factory: 'EcoSystem', fob: '\$3.45', smv: '16', cm: '\$1.45'),
+  const DraftRow(fileId: 'DRF-113', fileName: 'Dev to convert costing', buyer: 'NextStep', style: 'RFS6334', factory: 'Pathway', fob: '\$5.99', smv: '20', cm: '\$3.99'),
+  const DraftRow(fileId: 'DRF-114', fileName: 'Repeat Order', buyer: 'InnovationHub', style: 'RFS6335', factory: 'Mindset', fob: '\$8.25', smv: '21', cm: '\$6.25'),
+  const DraftRow(fileId: 'DRF-115', fileName: 'New Order', buyer: 'DynamicFlow', style: 'RFS6336', factory: 'Horizon', fob: '\$4.80', smv: '13', cm: '\$2.80'),
+  const DraftRow(fileId: 'DRF-116', fileName: 'New Order', buyer: 'FusionTech', style: 'RFS6337', factory: 'PeakPerformance', fob: '\$7.30', smv: '29', cm: '\$5.30'),
+  const DraftRow(fileId: 'DRF-117', fileName: 'Dev to convert costing', buyer: 'CleverSolutions', style: 'RFS6338', factory: 'Mindful', fob: '\$5.65', smv: '15', cm: '\$3.65'),
+  const DraftRow(fileId: 'DRF-118', fileName: 'New Order', buyer: 'Aspire', style: 'RFS6339', factory: 'NextLevel', fob: '\$6.40', smv: '11', cm: '\$4.40'),
+  const DraftRow(fileId: 'DRF-119', fileName: 'Add PO', buyer: 'GuidingLight', style: 'RFS6340', factory: 'EcoVision', fob: '\$9.50', smv: '23', cm: '\$7.50'),
+  const DraftRow(fileId: 'DRF-120', fileName: 'Dev to convert costing', buyer: 'DigitalEdge', style: 'RFS6341', factory: 'NewWave', fob: '\$4.65', smv: '14', cm: '\$2.65'),
+  const DraftRow(fileId: 'DRF-121', fileName: 'New Order', buyer: 'BrightFuture', style: 'RFS6342', factory: 'TrueNorth', fob: '\$5.90', smv: '18', cm: '\$3.90'),
+  const DraftRow(fileId: 'DRF-122', fileName: 'Repeat Order', buyer: 'SolidGround', style: 'RFS6343', factory: 'ClearPath', fob: '\$7.99', smv: '22', cm: '\$5.99'),
+  const DraftRow(fileId: 'DRF-123', fileName: 'Add PO', buyer: 'TechSavvy', style: 'RFS6344', factory: 'NextPhase', fob: '\$3.25', smv: '16', cm: '\$1.25'),
+  const DraftRow(fileId: 'DRF-124', fileName: 'Dev to convert costing', buyer: 'Streamline', style: 'RFS6345', factory: 'Pathfinder', fob: '\$6.80', smv: '20', cm: '\$4.80'),
+  const DraftRow(fileId: 'DRF-125', fileName: 'Add PO', buyer: 'UnifiedVision', style: 'RFS6346', factory: 'HorizonLine', fob: '\$4.10', smv: '19', cm: '\$2.10'),
+  const DraftRow(fileId: 'DRF-126', fileName: 'Repeat Order', buyer: 'CoreConcepts', style: 'RFS6347', factory: 'Elevate', fob: '\$5.55', smv: '13', cm: '\$3.55'),
+];

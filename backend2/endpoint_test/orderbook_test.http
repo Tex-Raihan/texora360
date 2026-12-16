@@ -1,0 +1,100 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### Every route below requires a token — see login_test.http for details.
+### Uses the seeded dev account (internal/devseed) so this file works with
+### no setup, same convention as buyer_test.http.
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### Create a buyer first — OrderBook.BuyerID must point at a real buyer,
+### since BuyerName is looked up from this row (see models/orderbook.go).
+# @name createBuyer
+POST {{host}}/api/{{version}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerName": "Acme Apparel",
+  "brand": "House Brand"
+}
+
+### POST /api/orderbook — create an order-book row. Note: any "buyerName"
+### sent here is ignored — the server always overwrites it with the current
+### buyer_name for buyerId (see OrderBook.BeforeCreate).
+# @name createOrderBook
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{createBuyer.response.body.$.id}},
+  "brand": "Denim Co",
+  "styleNum": "STY-001",
+  "factory": "Factory A",
+  "planedLine": 4,
+  "fob": 12.5,
+  "smv": 18.2,
+  "cm": 3.1,
+  "department": "Knits",
+  "size": "M",
+  "colour": "Navy"
+}
+
+### Create attempt with a non-existent buyerId — expect 422, since
+### fillBuyerName rejects an unknown buyer.
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": 999999,
+  "styleNum": "STY-BAD"
+}
+
+### GET /api/orderbook/:id — fetch the row just created.
+GET {{host}}/api/{{version}}/orderbook/{{createOrderBook.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### GET /api/orderbook — list rows the caller owns (defaults to ?scope=mine).
+GET {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### PATCH /api/orderbook/:id — partial update; fields left out of the body
+### (brand, factory, ...) must be unchanged in the response.
+PATCH {{host}}/api/{{version}}/orderbook/{{createOrderBook.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "colour": "Black",
+  "fob": 15.0
+}
+
+### Re-point buyerId via PATCH — BuyerName in the response should switch to
+### the new buyer's name, not keep the old one.
+# @name createBuyer2
+POST {{host}}/api/{{version}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerName": "Second Buyer Co"
+}
+
+###
+PATCH {{host}}/api/{{version}}/orderbook/{{createOrderBook.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{createBuyer2.response.body.$.id}}
+}

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login and File Upload</title>
+</head>
+<body>
+  <h2>Login</h2>
+  <form id="loginForm">
+    <input type="email" id="email" placeholder="Email" value="happy56@gmail.com" required />
+    <input type="password" id="password" placeholder="Password" value="lolita56" required />
+    <button type="submit">Login</button>
+  </form>
+
+  <h2>Upload File</h2>
+  <form id="uploadForm">
+    <input type="file" id="fileInput" name="myFile" required />
+    <button type="submit">Upload</button>
+  </form>
+
+  <p id="status"></p>
+
+  <script>
+    document.getElementById("loginForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+
+      const response = await fetch("http://localhost:8080/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include", // important to allow cookies
+        body: JSON.stringify({ email, password })
+      });
+
+      const status = document.getElementById("status");
+      if (response.ok) {
+        status.textContent = "Login successful!";
+      } else {
+        status.textContent = "Login failed.";
+      }
+    });
+
+    document.getElementById("uploadForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const fileInput = document.getElementById("fileInput");
+      const formData = new FormData();
+      formData.append("myFile", fileInput.files[0]);
+
+      const response = await fetch("http://localhost:8080/api/upload", {
+        method: "POST",
+        body: formData,
+        credentials: "include", // include cookie for JWT auth
+      });
+
+      const status = document.getElementById("status");
+      if (response.ok) {
+        status.textContent = "File uploaded successfully!";
+      } else {
+        status.textContent = "File upload failed.";
+      }
+    });
+  </script>
+</body>
+</html>

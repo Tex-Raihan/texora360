@@ -1,0 +1,1974 @@
+{
+ "_note": "quarterTotals were added by script: qty/minutes/FOB/CM are the sums of the quarter's month cells; MC Earning is the average of its non-zero month values. Share utilization fields were added by script: utilizationPct = confirmedPct + projectionPct of each unit share. Last-year figures are 0, except in the Sep 2026 row, which has illustrative ones (QTY 20%, FOB 100%, CM 0%) to exercise \"vs last FY\" per unit.",
+ "filters": {
+  "factoryId": null,
+  "year": 2026,
+  "periodFrom": {
+   "year": 2026,
+   "month": 4
+  },
+  "periodTo": {
+   "year": 2027,
+   "month": 3
+  }
+ },
+ "kpis": {
+  "capacityMinutes": 1320000,
+  "capacityQty": 67666.66666666667,
+  "confirmed": {
+   "minutes": 580000,
+   "qty": 27000,
+   "fobValue": 247000,
+   "cmValue": 72500,
+   "mcEarning": 40
+  },
+  "projection": {
+   "minutes": 42000,
+   "qty": 3000,
+   "fobValue": 11000,
+   "cmValue": 3400,
+   "mcEarning": 22.5
+  },
+  "openMinutes": 698000,
+  "openQty": 37666.66666666667,
+  "utilizationPct": 47.12121212121212,
+  "utilizationVsLastYearPp": 17.121212121212118,
+  "lineEfficiencyPct": 57.5,
+  "lineEfficiencyVsLastYearPp": 17.5
+ },
+ "months": [
+  {
+   "year": 2026,
+   "month": 4,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 5,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 6,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 7,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 8,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 9,
+   "workingDays": 25,
+   "capacityMinutes": 780000,
+   "capacityQty": 32666.666666666668,
+   "confirmed": {
+    "minutes": 180000,
+    "qty": 7000,
+    "fobValue": 47000,
+    "cmValue": 12500,
+    "mcEarning": 35
+   },
+   "projection": {
+    "minutes": 30000,
+    "qty": 2000,
+    "fobValue": 8000,
+    "cmValue": 2400,
+    "mcEarning": 20
+   },
+   "openMinutes": 570000,
+   "openQty": 23666.666666666668,
+   "confirmedPct": 23.076923076923077,
+   "projectionPct": 3.8461538461538463,
+   "openPct": 73.07692307692307,
+   "utilizationPct": 26.923076923076923,
+   "lastYearUtilizationPct": 30,
+   "vsLastYearPp": -3.0769230769230766,
+   "capacityFob": 55000,
+   "capacityCm": 14900,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 21.428571428571427,
+    "projectionPct": 6.122448979591836,
+    "openPct": 72.44897959183673,
+    "utilizationPct": 27.551020408163264,
+    "lastYearUtilizationPct": 20.0,
+    "vsLastYearPp": 7.551020408163264
+   },
+   "fobShare": {
+    "confirmedPct": 85.45454545454545,
+    "projectionPct": 14.545454545454545,
+    "openPct": 0.0,
+    "utilizationPct": 100.0,
+    "lastYearUtilizationPct": 100.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 83.89261744966443,
+    "projectionPct": 16.10738255033557,
+    "openPct": 0.0,
+    "utilizationPct": 100.0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 100.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 10,
+   "workingDays": 25,
+   "capacityMinutes": 300000,
+   "capacityQty": 15000,
+   "confirmed": {
+    "minutes": 400000,
+    "qty": 20000,
+    "fobValue": 200000,
+    "cmValue": 60000,
+    "mcEarning": 50
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 133.33333333333331,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 133.33333333333331,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 133.33333333333331,
+   "capacityFob": 200000,
+   "capacityCm": 60000,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 133.33333333333331,
+    "projectionPct": 0.0,
+    "openPct": 0.0,
+    "utilizationPct": 133.33333333333331,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 133.33333333333331
+   },
+   "fobShare": {
+    "confirmedPct": 100.0,
+    "projectionPct": 0.0,
+    "openPct": 0.0,
+    "utilizationPct": 100.0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 100.0
+   },
+   "cmShare": {
+    "confirmedPct": 100.0,
+    "projectionPct": 0.0,
+    "openPct": 0.0,
+    "utilizationPct": 100.0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 100.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 11,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2026,
+   "month": 12,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2027,
+   "month": 1,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  },
+  {
+   "year": 2027,
+   "month": 2,
+   "workingDays": 20,
+   "capacityMinutes": 240000,
+   "capacityQty": 20000,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 12000,
+    "qty": 1000,
+    "fobValue": 3000,
+    "cmValue": 1000,
+    "mcEarning": 25
+   },
+   "openMinutes": 228000,
+   "openQty": 19000,
+   "confirmedPct": 0,
+   "projectionPct": 5,
+   "openPct": 95,
+   "utilizationPct": 5,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 5,
+   "capacityFob": 3000,
+   "capacityCm": 1000,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0.0,
+    "projectionPct": 5.0,
+    "openPct": 95.0,
+    "utilizationPct": 5.0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 5.0
+   },
+   "fobShare": {
+    "confirmedPct": 0.0,
+    "projectionPct": 100.0,
+    "openPct": 0.0,
+    "utilizationPct": 100.0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 100.0
+   },
+   "cmShare": {
+    "confirmedPct": 0.0,
+    "projectionPct": 100.0,
+    "openPct": 0.0,
+    "utilizationPct": 100.0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 100.0
+   }
+  },
+  {
+   "year": 2027,
+   "month": 3,
+   "workingDays": 0,
+   "capacityMinutes": 0,
+   "capacityQty": 0,
+   "confirmed": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "projection": {
+    "minutes": 0,
+    "qty": 0,
+    "fobValue": 0,
+    "cmValue": 0,
+    "mcEarning": 0
+   },
+   "openMinutes": 0,
+   "openQty": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0,
+   "capacityFob": 0,
+   "capacityCm": 0,
+   "openFob": 0,
+   "openCm": 0,
+   "qtyShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "fobShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   },
+   "cmShare": {
+    "confirmedPct": 0,
+    "projectionPct": 0,
+    "openPct": 0,
+    "utilizationPct": 0,
+    "lastYearUtilizationPct": 0.0,
+    "vsLastYearPp": 0.0
+   }
+  }
+ ],
+ "quarters": [
+  {
+   "quarter": 1,
+   "from": {
+    "year": 2026,
+    "month": 4
+   },
+   "to": {
+    "year": 2026,
+    "month": 6
+   },
+   "capacityMinutes": 0,
+   "confirmedMinutes": 0,
+   "projectionMinutes": 0,
+   "openMinutes": 0,
+   "confirmedPct": 0,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 0,
+   "lastYearCapacityMinutes": 0,
+   "lastYearBookedMinutes": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 0
+  },
+  {
+   "quarter": 2,
+   "from": {
+    "year": 2026,
+    "month": 7
+   },
+   "to": {
+    "year": 2026,
+    "month": 9
+   },
+   "capacityMinutes": 780000,
+   "confirmedMinutes": 180000,
+   "projectionMinutes": 30000,
+   "openMinutes": 570000,
+   "confirmedPct": 23.076923076923077,
+   "projectionPct": 3.8461538461538463,
+   "openPct": 73.07692307692307,
+   "utilizationPct": 26.923076923076923,
+   "lastYearCapacityMinutes": 240000,
+   "lastYearBookedMinutes": 72000,
+   "lastYearUtilizationPct": 30,
+   "vsLastYearPp": -3.0769230769230766
+  },
+  {
+   "quarter": 3,
+   "from": {
+    "year": 2026,
+    "month": 10
+   },
+   "to": {
+    "year": 2026,
+    "month": 12
+   },
+   "capacityMinutes": 300000,
+   "confirmedMinutes": 400000,
+   "projectionMinutes": 0,
+   "openMinutes": 0,
+   "confirmedPct": 133.33333333333331,
+   "projectionPct": 0,
+   "openPct": 0,
+   "utilizationPct": 133.33333333333331,
+   "lastYearCapacityMinutes": 0,
+   "lastYearBookedMinutes": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 133.33333333333331
+  },
+  {
+   "quarter": 4,
+   "from": {
+    "year": 2027,
+    "month": 1
+   },
+   "to": {
+    "year": 2027,
+    "month": 3
+   },
+   "capacityMinutes": 240000,
+   "confirmedMinutes": 0,
+   "projectionMinutes": 12000,
+   "openMinutes": 228000,
+   "confirmedPct": 0,
+   "projectionPct": 5,
+   "openPct": 95,
+   "utilizationPct": 5,
+   "lastYearCapacityMinutes": 0,
+   "lastYearBookedMinutes": 0,
+   "lastYearUtilizationPct": 0,
+   "vsLastYearPp": 5
+  }
+ ],
+ "heatmap": {
+  "months": [
+   {
+    "year": 2026,
+    "month": 9
+   },
+   {
+    "year": 2026,
+    "month": 10
+   },
+   {
+    "year": 2026,
+    "month": 11
+   },
+   {
+    "year": 2026,
+    "month": 12
+   },
+   {
+    "year": 2027,
+    "month": 1
+   },
+   {
+    "year": 2027,
+    "month": 2
+   }
+  ],
+  "rows": [
+   {
+    "factoryId": 1,
+    "factoryName": "Factory A",
+    "utilizationPct": [
+     30,
+     133.33333333333331,
+     0,
+     0,
+     0,
+     5
+    ]
+   },
+   {
+    "factoryId": 2,
+    "factoryName": "Factory B",
+    "utilizationPct": [
+     25,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "performance": {
+  "periodFrom": {
+   "year": 2026,
+   "month": 4
+  },
+  "periodTo": {
+   "year": 2027,
+   "month": 3
+  },
+  "metrics": [
+   {
+    "key": "utilization",
+    "label": "Utilization %",
+    "value": 75,
+    "lastYearValue": 60,
+    "changePct": 25
+   },
+   {
+    "key": "workingHours",
+    "label": "Working Hour",
+    "value": 10.5,
+    "lastYearValue": 9,
+    "changePct": 16.666666666666664
+   },
+   {
+    "key": "epm",
+    "label": "EPM",
+    "value": 0.07,
+    "lastYearValue": 0.05,
+    "changePct": 40.00000000000001
+   },
+   {
+    "key": "smv",
+    "label": "SMV",
+    "value": 19,
+    "lastYearValue": 16,
+    "changePct": 18.75
+   },
+   {
+    "key": "machineEarning",
+    "label": "Machine Earning",
+    "value": 35,
+    "lastYearValue": 25,
+    "changePct": 40
+   },
+   {
+    "key": "sales",
+    "label": "Sales",
+    "value": 2.2,
+    "lastYearValue": 1,
+    "changePct": 120.00000000000001
+   },
+   {
+    "key": "cogs",
+    "label": "COGS",
+    "value": 1.5,
+    "lastYearValue": 0.7,
+    "changePct": 114.2857142857143
+   },
+   {
+    "key": "expense",
+    "label": "Expense",
+    "value": 0.30000000000000004,
+    "lastYearValue": 0.15,
+    "changePct": 100.00000000000004
+   },
+   {
+    "key": "others",
+    "label": "Others",
+    "value": 0.1,
+    "lastYearValue": 0.05,
+    "changePct": 100
+   },
+   {
+    "key": "pnl",
+    "label": "P&L",
+    "value": 0.30000000000000016,
+    "lastYearValue": 0.10000000000000005,
+    "changePct": 200.00000000000006
+   }
+  ]
+ },
+ "buyerWise": {
+  "rows": [
+   {
+    "id": 2,
+    "label": "Buyer Y",
+    "months": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 30000,
+      "qty": 2000,
+      "fobValue": 8000,
+      "cmValue": 2400,
+      "mcEarning": 20
+     },
+     {
+      "minutes": 400000,
+      "qty": 20000,
+      "fobValue": 200000,
+      "cmValue": 60000,
+      "mcEarning": 50
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 12000,
+      "qty": 1000,
+      "fobValue": 3000,
+      "cmValue": 1000,
+      "mcEarning": 25
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ],
+    "total": {
+     "minutes": 442000,
+     "qty": 23000,
+     "fobValue": 211000,
+     "cmValue": 63400,
+     "mcEarning": 31.666666666666668
+    },
+    "quarterTotals": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 30000,
+      "qty": 2000,
+      "fobValue": 8000,
+      "cmValue": 2400,
+      "mcEarning": 20.0
+     },
+     {
+      "minutes": 400000,
+      "qty": 20000,
+      "fobValue": 200000,
+      "cmValue": 60000,
+      "mcEarning": 50.0
+     },
+     {
+      "minutes": 12000,
+      "qty": 1000,
+      "fobValue": 3000,
+      "cmValue": 1000,
+      "mcEarning": 25.0
+     }
+    ]
+   },
+   {
+    "id": 1,
+    "label": "Buyer X",
+    "months": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 180000,
+      "qty": 7000,
+      "fobValue": 47000,
+      "cmValue": 12500,
+      "mcEarning": 35
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ],
+    "total": {
+     "minutes": 180000,
+     "qty": 7000,
+     "fobValue": 47000,
+     "cmValue": 12500,
+     "mcEarning": 35
+    },
+    "quarterTotals": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 180000,
+      "qty": 7000,
+      "fobValue": 47000,
+      "cmValue": 12500,
+      "mcEarning": 35.0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ]
+   }
+  ],
+  "grandTotal": {
+   "label": "Grand Total",
+   "months": [
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 210000,
+     "qty": 9000,
+     "fobValue": 55000,
+     "cmValue": 14900,
+     "mcEarning": 30
+    },
+    {
+     "minutes": 400000,
+     "qty": 20000,
+     "fobValue": 200000,
+     "cmValue": 60000,
+     "mcEarning": 50
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 12000,
+     "qty": 1000,
+     "fobValue": 3000,
+     "cmValue": 1000,
+     "mcEarning": 25
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    }
+   ],
+   "total": {
+    "minutes": 622000,
+    "qty": 30000,
+    "fobValue": 258000,
+    "cmValue": 75900,
+    "mcEarning": 33
+   },
+   "quarterTotals": [
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 210000,
+     "qty": 9000,
+     "fobValue": 55000,
+     "cmValue": 14900,
+     "mcEarning": 30.0
+    },
+    {
+     "minutes": 400000,
+     "qty": 20000,
+     "fobValue": 200000,
+     "cmValue": 60000,
+     "mcEarning": 50.0
+    },
+    {
+     "minutes": 12000,
+     "qty": 1000,
+     "fobValue": 3000,
+     "cmValue": 1000,
+     "mcEarning": 25.0
+    }
+   ]
+  }
+ },
+ "categoryWise": {
+  "rows": [
+   {
+    "label": "Jacket",
+    "months": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 400000,
+      "qty": 20000,
+      "fobValue": 200000,
+      "cmValue": 60000,
+      "mcEarning": 50
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ],
+    "total": {
+     "minutes": 400000,
+     "qty": 20000,
+     "fobValue": 200000,
+     "cmValue": 60000,
+     "mcEarning": 50
+    },
+    "quarterTotals": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 400000,
+      "qty": 20000,
+      "fobValue": 200000,
+      "cmValue": 60000,
+      "mcEarning": 50.0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ]
+   },
+   {
+    "label": "Shirt",
+    "months": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 90000,
+      "qty": 5000,
+      "fobValue": 23000,
+      "cmValue": 6900,
+      "mcEarning": 25
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ],
+    "total": {
+     "minutes": 90000,
+     "qty": 5000,
+     "fobValue": 23000,
+     "cmValue": 6900,
+     "mcEarning": 25
+    },
+    "quarterTotals": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 90000,
+      "qty": 5000,
+      "fobValue": 23000,
+      "cmValue": 6900,
+      "mcEarning": 25.0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ]
+   },
+   {
+    "label": "Pant",
+    "months": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 120000,
+      "qty": 4000,
+      "fobValue": 32000,
+      "cmValue": 8000,
+      "mcEarning": 40
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ],
+    "total": {
+     "minutes": 120000,
+     "qty": 4000,
+     "fobValue": 32000,
+     "cmValue": 8000,
+     "mcEarning": 40
+    },
+    "quarterTotals": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 120000,
+      "qty": 4000,
+      "fobValue": 32000,
+      "cmValue": 8000,
+      "mcEarning": 40.0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ]
+   },
+   {
+    "label": "Uncategorized",
+    "months": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 12000,
+      "qty": 1000,
+      "fobValue": 3000,
+      "cmValue": 1000,
+      "mcEarning": 25
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     }
+    ],
+    "total": {
+     "minutes": 12000,
+     "qty": 1000,
+     "fobValue": 3000,
+     "cmValue": 1000,
+     "mcEarning": 25
+    },
+    "quarterTotals": [
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 0,
+      "qty": 0,
+      "fobValue": 0,
+      "cmValue": 0,
+      "mcEarning": 0
+     },
+     {
+      "minutes": 12000,
+      "qty": 1000,
+      "fobValue": 3000,
+      "cmValue": 1000,
+      "mcEarning": 25.0
+     }
+    ]
+   }
+  ],
+  "grandTotal": {
+   "label": "Grand Total",
+   "months": [
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 210000,
+     "qty": 9000,
+     "fobValue": 55000,
+     "cmValue": 14900,
+     "mcEarning": 30
+    },
+    {
+     "minutes": 400000,
+     "qty": 20000,
+     "fobValue": 200000,
+     "cmValue": 60000,
+     "mcEarning": 50
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 12000,
+     "qty": 1000,
+     "fobValue": 3000,
+     "cmValue": 1000,
+     "mcEarning": 25
+    },
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    }
+   ],
+   "total": {
+    "minutes": 622000,
+    "qty": 30000,
+    "fobValue": 258000,
+    "cmValue": 75900,
+    "mcEarning": 33
+   },
+   "quarterTotals": [
+    {
+     "minutes": 0,
+     "qty": 0,
+     "fobValue": 0,
+     "cmValue": 0,
+     "mcEarning": 0
+    },
+    {
+     "minutes": 210000,
+     "qty": 9000,
+     "fobValue": 55000,
+     "cmValue": 14900,
+     "mcEarning": 30.0
+    },
+    {
+     "minutes": 400000,
+     "qty": 20000,
+     "fobValue": 200000,
+     "cmValue": 60000,
+     "mcEarning": 50.0
+    },
+    {
+     "minutes": 12000,
+     "qty": 1000,
+     "fobValue": 3000,
+     "cmValue": 1000,
+     "mcEarning": 25.0
+    }
+   ]
+  }
+ },
+ "unmatchedBookings": 0
+}

@@ -1,0 +1,11 @@
+name: texora_equation
+description: "Texora costsheet calculations (cost, CM, EPM, phases, feasibility, production). Model-free: each project plugs in its own models through adapters."
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.2.3 <4.0.0'
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0

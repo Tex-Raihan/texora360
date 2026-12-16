@@ -1,0 +1,51 @@
+name: texora_supplier
+description: "Texora 360 external supplier app: landing, sign-up, onboarding and the supplier portal."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # The staff app, for its shared theme, widgets, models and API client
+  # (package:texora360/...). Build this app from a checkout of the whole
+  # repository so ../texora360 (and its ../texora_equation) is present.
+  texora360:
+    path: ../texora360
+
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.2
+  google_fonts: ^6.2.1
+  go_router: ^14.6.2
+  http: ^1.2.2
+  flutter_dotenv: ^5.2.1
+  shared_preferences: ^2.3.3
+  web: ^1.1.1
+  file_picker: ^13.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    # Code shared from texora360 loads its images as 'assets/...', which
+    # resolves in this app's bundle, so the same files are here.
+    - assets/icons/
+    - assets/images/
+    # The static sign-in and landing pages (SupplierPaths.loginAsset /
+    # landingAsset), served outside the Flutter app.
+    - lib/auth/supplier_login.html
+    - lib/auth/supplier_password.html
+    - lib/landing/supplier_landing_page.html
+    - lib/landing/supplier_landing_page.css
+    # API_BASE_URL.
+    - .env

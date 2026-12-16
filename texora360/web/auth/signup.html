@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account · Texora360</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <!-- Same card chrome as login.html / LoginPage. Name, email and password
+       only: every account created here is a Merchandiser for now (see
+       SIGNUP_ROLE below), and the account is activated from the
+       verification email rather than on this page. -->
+  <main class="auth-card">
+    <img class="logo" src="../assets/assets/icons/texora_logo.png" alt="Texora360">
+
+    <h1>Create Your Account</h1>
+    <p class="subtitle">We'll email you a verification link before your first sign-in.</p>
+
+    <div id="message" class="message" role="alert"></div>
+
+    <form id="signup-form" novalidate>
+      <div class="field">
+        <label class="field-label" for="name">Name</label>
+        <input id="name" name="name" type="text" autocomplete="name"
+               placeholder="Enter your name" maxlength="100" required>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username"
+               placeholder="Enter your email" required>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="password">Password</label>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password"
+                 autocomplete="new-password" placeholder="Enter a password" required>
+          <button type="button" class="toggle-password" data-target="password"
+                  aria-label="Show password"></button>
+        </div>
+      </div>
+
+      <button id="submit" class="primary" type="submit">Create Account</button>
+    </form>
+
+    <p class="footnote">Already registered? <a href="login.html">Sign in</a></p>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var auth = window.TexoraAuth;
+      var form = document.getElementById('signup-form');
+      var submit = document.getElementById('submit');
+      var message = document.getElementById('message');
+
+      // backend2's Register (controllers/auth.go) ignores the role sent here
+      // and always assigns its own defaultRegisterRole, so a self-signup
+      // can't pick ADMIN. Kept in the request to match that default; there
+      // is no role picker on this form.
+      var SIGNUP_ROLE = 'Merchandiser';
+
+      auth.wirePasswordToggles();
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        auth.clearMessage(message);
+
+        var name = document.getElementById('name').value.trim();
+        var email = document.getElementById('email').value.trim();
+        var password = document.getElementById('password').value;
+
+        if (!name) {
+          auth.showMessage(message, 'Enter your name', 'error');
+          return;
+        }
+        if (!email || !password) {
+          auth.showMessage(message, 'Enter your email and password', 'error');
+          return;
+        }
+        if (password.length < 8) {
+          auth.showMessage(message, 'Use a password of at least 8 characters', 'error');
+          return;
+        }
+
+        submit.disabled = true;
+        submit.textContent = 'Creating account...';
+
+        try {
+          // /login returns this name and the app displays it.
+          await auth.postJson('/register', {
+            name: name,
+            role: SIGNUP_ROLE,
+            email: email,
+            password: password,
+          });
+          form.reset();
+          // Straight to the sign-in screen. The email rides along so
+          // login.html can say which inbox to check and pre-fill the field;
+          // `replace` keeps the submitted form out of the back history.
+          window.location.replace(
+            'login.html?registered=' + encodeURIComponent(email)
+          );
+          return;
+        } catch (error) {
+          auth.showMessage(message, error.message, 'error');
+        }
+        submit.disabled = false;
+        submit.textContent = 'Create Account';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+@host = http://localhost:8080
+@version = v0.1
+# Another staff user's id to chat with.
+@other = 2
+
+### Conversation panel: one-to-one staff chat — docs/direct-messages.md.
+### Uses the seeded dev account (internal/devseed).
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### The list: one row per person, latest message first.
+GET {{host}}/api/{{version}}/conversations
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Search by name, 5 per page.
+GET {{host}}/api/{{version}}/conversations?search=hossain&limit=5
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Send a text message (this also starts the conversation).
+POST {{host}}/api/{{version}}/conversations/{{other}}/messages
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "message": "I found a fascinating article about design trends."
+}
+
+### Send an image (upload it first with POST /upload/firebase).
+POST {{host}}/api/{{version}}/conversations/{{other}}/messages
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "message": "",
+  "attachments": [
+    { "url": "https://example.com/jacket.png", "name": "jacket.png", "contentType": "image/png", "size": 20480 }
+  ]
+}
+
+### Open the chat: newest first, with the header card.
+# @name thread
+GET {{host}}/api/{{version}}/conversations/{{other}}/messages?limit=30
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Older messages.
+GET {{host}}/api/{{version}}/conversations/{{other}}/messages?limit=30&cursor={{thread.response.body.$.nextCursor}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Search inside the chat.
+GET {{host}}/api/{{version}}/conversations/{{other}}/messages?q=design
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Mark everything they sent as read.
+POST {{host}}/api/{{version}}/conversations/{{other}}/read
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Live updates (direct_message.created / direct_message.read).
+GET {{host}}/api/{{version}}/events/notifications
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: text/event-stream

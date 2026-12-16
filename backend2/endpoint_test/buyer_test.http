@@ -1,0 +1,276 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### Walks the Buyer master flow end to end:
+###   create Draft -> check duplicates -> activate (422, setup missing) ->
+###   save sections -> activate -> selectable in the summary -> order
+###   context -> deactivate -> activate again.
+###
+### There is no approval step: everything below needs only buyer:write
+### (and access to the buyer's group). Every route needs a token (see
+### login_test.http). Uses the seeded dev account (internal/devseed).
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### List buyer summaries (Buyer index page)
+GET {{host}}/api/{{version}}/buyers/summary
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Only buyers Order Book / Costing may use (Active + minimum setup met)
+GET {{host}}/api/{{version}}/buyers/summary?selectable=true
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Filter by status: 10_buyer_draft, 11_buyer_add (Active),
+### 12_buyer_inactive
+GET {{host}}/api/{{version}}/buyers/summary?status=10_buyer_draft
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Possible duplicates before saving. Name + country is a warning;
+### registration number or tax ID in the same country blocks the save
+### (blocksSave: true, and create/update answer 409 duplicate_buyer).
+POST {{host}}/api/{{version}}/buyers/check-duplicates
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "clientLegalName": "Bestseller A/S",
+  "country": "Denmark",
+  "registrationNo": "DK-12 34 56 78",
+  "taxId": ""
+}
+
+### Create a buyer. Always saved as a Draft; buyerCode (BY-0001) and brand
+### codes (BY-0001-B01) are assigned by the server. Only buyerName is
+### required for a Draft.
+# @name createBuyer
+POST {{host}}/api/{{version}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "clientType": "Brand owner",
+  "clientLegalName": "Bestseller A/S",
+  "buyerName": "Bestseller",
+  "label": "Key Account",
+  "buyerGroup": "Bestseller",
+  "country": "Denmark",
+  "region": "EU",
+  "registrationNo": "DK-12 34 56 78",
+  "taxId": "DK12345678",
+  "vendorCodeAtBuyer": "BS-V-1001",
+  "website": "https://bestseller.example",
+  "registeredAddress": "Fredskovvej 5, 7330 Brande",
+  "billingSameAsRegistered": true,
+  "brands": [
+    { "brandName": "Jack & Jones", "department": "Men" },
+    { "brandName": "Vero Moda", "department": "Women" }
+  ],
+  "contacts": [
+    {
+      "contactName": "Jane Doe",
+      "designation": "Sourcing Manager",
+      "email": "jane.doe@bestseller.example",
+      "telephone": "+4512345678",
+      "roles": ["PO", "Quality"],
+      "isPrimary": true
+    }
+  ],
+  "shippingDestinations": [
+    {
+      "destinationName": "Brande DC",
+      "destinationCountry": "Denmark",
+      "address": "Warehouse 4, Brande",
+      "portOrigin": "Chattogram",
+      "portDestination": "Aarhus"
+    }
+  ],
+  "documents": [
+    {
+      "docType": "Buyer Manual",
+      "title": "Supplier manual 2026",
+      "docVersion": "v3",
+      "fileUrl": "https://files.example.com/bestseller/buyer-manual.pdf",
+      "shareWithSuppliers": true
+    }
+  ],
+  "sizeList": [
+    { "department": "MEN", "productCategory": "T-Shirts", "productType": "Crew Neck T-Shirt", "sizeType": "Alpha" }
+  ]
+}
+
+### Read it back: the buyer, statusLabel, and setup (sections, completion,
+### missing items, canActivate, selectable)
+GET {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Activate now: 422, with the missing list (no Accounts Payable contact,
+### currency or payment terms yet). The buyer stays a Draft.
+POST {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/activate
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### Save one section: Commercial & Finance. Sections are identity_contacts,
+### commercial_finance and compliance_quality; a section save only touches
+### its own fields, so people editing different sections don't conflict.
+### Send the version from the last read in If-Match.
+PUT {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/sections/commercial_finance
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+If-Match: "1"
+
+{
+  "currencies": [
+    { "currency": "USD", "reportingCurrency": "USD", "fxRate": 1, "rateDate": "2026-12-01" }
+  ],
+  "paymentTerms": [
+    {
+      "paymentTerms": "TT 60 days",
+      "countDaysFrom": "Bill of lading date",
+      "incoterm": "FOB",
+      "incotermVersion": "Incoterms 2020",
+      "namedPlace": "Chattogram",
+      "shippingMode": "Sea"
+    }
+  ],
+  "otherCharges": [
+    { "chargeType": "Buying commission", "rate": 5, "chargeBasis": "% of FOB" }
+  ],
+  "exposures": [
+    { "exposureCap": 500000, "currency": "USD", "currentExposure": 120000 }
+  ]
+}
+
+### Save the Identity & Contacts section: add the primary Accounts Payable
+### contact. One primary per role and brand (an empty brand means all
+### brands); a second primary PO contact for the same brand is a 422.
+PUT {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/sections/identity_contacts
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+If-Match: "2"
+
+{
+  "contacts": [
+    {
+      "contactName": "Jane Doe",
+      "email": "jane.doe@bestseller.example",
+      "roles": ["PO", "Quality"],
+      "isPrimary": true
+    },
+    {
+      "contactName": "Lars Holm",
+      "email": "ap@bestseller.example",
+      "roles": ["AccountsPayable"],
+      "isPrimary": true
+    }
+  ]
+}
+
+### Save the Compliance & Quality section. Nominated items take the
+### supplier from the approved supplier list (nominatedSupplierId must be
+### an Active supplier); approvedByName / Role / At are filled from that
+### supplier's own approval. Sampling prerequisites must name an earlier
+### stage.
+PUT {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/sections/compliance_quality
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+If-Match: "3"
+
+{
+  "certificateRequirements": [
+    { "requirement": "BSCI", "requiredCondition": "Mandatory" }
+  ],
+  "samplingRequirements": [
+    { "sampleStage": "Proto", "qty": 2, "uom": "pcs" },
+    { "sampleStage": "Fit", "qty": 3, "uom": "pcs", "prerequisite1": "Proto" },
+    { "sampleStage": "PP", "qty": 4, "uom": "pcs", "prerequisite1": "Fit", "neededBeforeBulk": true }
+  ],
+  "testingRequirements": [
+    {
+      "itemCategory": "Fabric",
+      "testSpecimen": "Colour fastness to washing",
+      "lab": "SGS",
+      "evidenceUrl": "https://files.example.com/bestseller/test-manual.pdf"
+    }
+  ],
+  "qualityAssessments": [
+    { "aqlLevel": "AQL 2.5", "initialRating": "A" }
+  ]
+}
+
+### Completion per section, and what's still missing
+GET {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/setup
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Assign section owners ({ section: { userId } }, or null to clear).
+### Name and role come from the user record.
+PUT {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/section-owners
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "commercial_finance": { "userId": 1 },
+  "compliance_quality": null
+}
+
+### Activate ("Add Now"): Draft -> Active. No approval step: anyone who
+### can edit the buyer activates it once the minimum setup is complete.
+POST {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/activate
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### Now listed as selectable
+GET {{host}}/api/{{version}}/buyers/summary?selectable=true
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Order context: legal / bill-to / payer entities, which entity supplies
+### the payment terms and carries the credit exposure, primary contacts per
+### role, sampling plan, and documents shared with suppliers
+GET {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/order-context
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### PATCH scalar fields only; status, buyerCode, the deactivation fields
+### and sectionOwners are server-owned (400 if sent)
+PATCH {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "website": "https://about.bestseller.example",
+  "changeReason": "New corporate site"
+}
+
+### Deactivate: Active -> Inactive (reason required)
+POST {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/deactivate
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "reason": "No orders planned for 2027" }
+
+### Activate again: Inactive -> Active (setup checked again)
+POST {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}/activate
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### Delete an Active buyer: 409 buyer_in_use (only Draft or Inactive
+### buyers can be deleted)
+DELETE {{host}}/api/{{version}}/buyers/{{createBuyer.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}

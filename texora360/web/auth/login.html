@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in &middot; Texora360</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-hero" aria-label="Texora 360 overview">
+      <img class="hero-logo" src="../images/texora-logo.png" alt="Texora360">
+      <div class="hero-copy">
+        <h2>From <span>Orders</span><br>To <span>Global</span> Success</h2>
+        <p>One Platform.&nbsp;&nbsp; Every Department.&nbsp;&nbsp; A Stronger Tomorrow.</p>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><img class="stat-icon" src="../images/factories.png" alt=""><span><strong>250+</strong><small>Factories</small></span></div>
+        <div class="hero-stat"><img class="stat-icon" src="../images/users.png" alt=""><span><strong>10,000+</strong><small>users</small></span></div>
+        <div class="hero-stat"><img class="stat-icon" src="../images/cuntries.png" alt=""><span><strong>20+</strong><small>Countries</small></span></div>
+        <div class="hero-stat"><img class="stat-icon" src="../images/experties.png" alt=""><span><strong>30+</strong><small>Years of Industry Expertise</small></span></div>
+      </div>
+    </section>
+
+    <section class="login-form-side">
+      <div class="auth-card login-card">
+        <div class="login-intro">
+          <img class="logo" src="../images/login-card-logo.png" alt="Texora360">
+          <div class="login-heading">
+            <h1>Welcome Back!</h1>
+            <p class="subtitle">Sign in to access your dashboard.</p>
+          </div>
+        </div>
+        <div id="message" class="message" role="alert"></div>
+
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label class="field-label" for="email">Employee ID or Email</label>
+            <input id="email" name="email" type="text" autocomplete="username"
+                   placeholder="Enter your employee id or email" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="password">Password</label>
+            <div class="password-wrap">
+              <input id="password" name="password" type="password"
+                     autocomplete="current-password" placeholder="Enter a password" required>
+              <button type="button" class="toggle-password" data-target="password"
+                      aria-label="Show password"></button>
+            </div>
+          </div>
+          <input id="remember" type="checkbox" hidden>
+          <button id="submit" class="primary" type="submit">Sign In</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var auth = window.TexoraAuth;
+      var form = document.getElementById('login-form');
+      var submit = document.getElementById('submit');
+      var message = document.getElementById('message');
+      var emailInput = document.getElementById('email');
+      var passwordInput = document.getElementById('password');
+      var remember = document.getElementById('remember');
+
+      auth.wirePasswordToggles();
+
+      // Already signed in — straight to the app.
+      if (auth.hasSession()) {
+        window.location.replace(auth.appUrl());
+        return;
+      }
+
+      // "Remember me" restores only the identifier; the password is never
+      // stored, so the user always types it.
+      var saved = auth.loadRememberedCredentials();
+      if (saved !== null) {
+        emailInput.value = saved.email;
+        remember.checked = true;
+      }
+
+      // Arrived here straight from signup.html. The account exists but is
+      // unverified until the emailed link is opened (backend2 rejects the
+      // login with "Verify your email first" until then), so carry that
+      // instruction over rather than dropping the user on a bare form.
+      var registered = new URLSearchParams(window.location.search).get('registered');
+      if (registered) {
+        emailInput.value = registered;
+        auth.showMessage(
+          message,
+          'Account created. Open the verification link we sent to ' +
+            registered + ', then sign in below.',
+          'success'
+        );
+        passwordInput.focus();
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        auth.clearMessage(message);
+
+        var email = emailInput.value.trim();
+        var password = passwordInput.value;
+
+        if (!email || !password) {
+          auth.showMessage(message, 'Enter your employee id/email and password', 'error');
+          return;
+        }
+
+        submit.disabled = true;
+        submit.textContent = 'Signing in...';
+
+        try {
+          // backend2 replies with { token, refreshToken, role, name, ... }.
+          var data = await auth.postJson('/login', { email: email, password: password });
+          auth.saveSession(data);
+          auth.saveRememberedCredentials(remember.checked ? email : null);
+          window.location.replace(auth.appUrl());
+        } catch (error) {
+          auth.showMessage(message, error.message, 'error');
+          submit.disabled = false;
+          submit.textContent = 'Sign In';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

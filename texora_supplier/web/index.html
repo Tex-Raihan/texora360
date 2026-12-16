@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Texora 360 supplier portal.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Texora 360 Supplier">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Texora 360 - Supplier</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!--
+    Session gate. Runs before flutter_bootstrap.js so a signed-out visitor
+    never downloads/boots the app: they land on the supplier sign-in
+    (lib/auth/supplier_login.html), which posts to backend2's /login and comes
+    back here with a session.
+
+    The key it looks for is the one shared_preferences uses on web — every
+    key prefixed `flutter.` in localStorage — so this agrees exactly with
+    what AuthStorage (texora360's lib/services/auth_storage.dart) reads.
+  -->
+  <script>
+    (function () {
+      // The pages a visitor uses before they have a session
+      // (lib/supplier_paths.dart): the bare address (the router sends it to
+      // the landing page), login and landing (which hand over to their static
+      // HTML pages), and sign-up and email verification (which create the
+      // session). Routes are hash-based (no usePathUrlStrategy), so the route
+      // is whatever follows the '#'.
+      var EXEMPT_ROUTES = [
+        '',
+        '/supplier/login',
+        '/supplier/landing',
+        '/supplier/signup',
+        '/supplier/verify-email',
+        // The invite / reset email's "Set your password" link.
+        '/supplier/set-password',
+        // TEMPORARY, local preview only: remove before committing.
+        '/supplier/commercial-information-submitted',
+        '/supplier/commercial-information',
+      ];
+      // Keep in step with SupplierPaths.loginAsset.
+      var LOGIN_PAGE = 'assets/lib/auth/supplier_login.html?v=9';
+
+      function currentRoute() {
+        var route = window.location.hash.replace(/^#/, '');
+        return route.split('?')[0].replace(/\/$/, '');
+      }
+
+      try {
+        if (EXEMPT_ROUTES.indexOf(currentRoute()) !== -1) return;
+        if (localStorage.getItem('flutter.auth_access_token') === null) {
+          // A portal link (a bid invitation email's, say): the login page
+          // opens it after sign-in (supplier_login.html; key in step with
+          // supplier_routes.dart's _returnToKey).
+          var route = window.location.hash.replace(/^#/, '');
+          if (route.indexOf('/supplier/') === 0) {
+            try { sessionStorage.setItem('supplier_return_to', route); } catch (e) {}
+          }
+          window.location.replace(LOGIN_PAGE);
+        }
+      } catch (e) {
+        // Storage blocked (private mode, etc.) — let the app load and handle it.
+      }
+    })();
+  </script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

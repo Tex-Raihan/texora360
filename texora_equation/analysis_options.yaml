@@ -1,0 +1,9 @@
+include: package:lints/recommended.yaml
+
+# Calculator names are kept identical to texora_merchant's equation folder.
+analyzer:
+  errors:
+    camel_case_types: ignore
+  # example/ imports a host app's models, so it only compiles inside that app.
+  exclude:
+    - example/**

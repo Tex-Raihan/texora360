@@ -1,0 +1,185 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### ---------------------------------------------------------------------
+### Fastest path: log in with the seeded dev account (internal/devseed).
+### There's no sign-up UI yet — backend2 guarantees this one account
+### exists (pre-verified) on every boot, specifically so there's a way to
+### get a token without one. See internal/devseed/devseed.go for the
+### security caveat (a well-known password — fine for local dev only).
+### ---------------------------------------------------------------------
+
+### Log in as the seeded dev admin
+# @name loginDev
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### Use the token above to call a protected route
+GET {{host}}/api/{{version}}/me
+Authorization: Bearer {{loginDev.response.body.$.token}}
+Accept: application/json
+
+### Exchange the refresh token for a new access token (rotates both)
+# @name refreshDev
+POST {{host}}/api/{{version}}/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{loginDev.response.body.$.refreshToken}}"
+}
+
+### Confirm the rotated token still works
+GET {{host}}/api/{{version}}/me
+Authorization: Bearer {{refreshDev.response.body.$.token}}
+Accept: application/json
+
+### Log out (revokes the refresh token server-side)
+POST {{host}}/api/{{version}}/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshDev.response.body.$.refreshToken}}"
+}
+
+
+### ---------------------------------------------------------------------
+### Full sign-up path, for creating a REAL (non-seeded) account once you
+### want one — register, then verify.
+###
+### Note: Register sends a verification email via SMTP (see
+### backend2/.env's SMTP_* vars and utils/mailer.go) — if that mailbox
+### isn't actually reachable from your dev setup, the easiest way to grab
+### the code is straight from the database instead of the inbox:
+###
+###   SELECT verification_code FROM users WHERE email = 'new.user@example.com';
+###
+### Paste whatever that query returns into the `code` query param below.
+### ---------------------------------------------------------------------
+
+### Register a new user (unverified until the step below)
+POST {{host}}/api/{{version}}/register
+Content-Type: application/json
+
+{
+  "name": "New User",
+  "role": "Merchandiser",
+  "email": "new.user@example.com",
+  "password": "SomeStrongPassword123!"
+}
+
+### Verify the email — replace REPLACE_WITH_CODE_FROM_DB with the value
+### from the SQL query above (or the link in the actual email, if SMTP is
+### configured and reachable)
+GET {{host}}/api/{{version}}/verify?code=REPLACE_WITH_CODE_FROM_DB
+
+### Now log in as the newly-verified user
+# @name loginNewUser
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "new.user@example.com",
+  "password": "SomeStrongPassword123!"
+}
+
+### Confirm it works
+GET {{host}}/api/{{version}}/me
+Authorization: Bearer {{loginNewUser.response.body.$.token}}
+Accept: application/json
+
+### ---------------------------------------------------------------------
+### Two more real accounts, one per role: IE and Audit. Both are in
+### internal/rbac/seed.go's fullAccessRoles, so they get every action on
+### every resource — handy for checking that a non-ADMIN role actually
+### resolves its permissions.
+###
+### Same two-step as above (register, then verify), and the code comes
+### from the database the same way:
+###
+###   SELECT verification_code FROM users WHERE email = 'ie.user@example.com';
+###
+### Register defaults to Merchandiser when `role` is omitted (see
+### controllers/auth.go's defaultRegisterRole), so send it explicitly.
+### ---------------------------------------------------------------------
+
+### Register the IE user
+POST {{host}}/api/{{version}}/register
+Content-Type: application/json
+
+{
+  "name": "IE User",
+  "role": "IE",
+  "email": "user@example.com",
+  "password": "<password>"
+}
+
+### Verify the IE user
+GET {{host}}/api/{{version}}/verify?code=REPLACE_WITH_IE_CODE_FROM_DB
+
+### Log in as the IE user
+# @name loginIE
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "ie.user@example.com",
+  "password": "12345678"
+}
+
+### Confirm the IE token works (role should come back as "IE")
+GET {{host}}/api/{{version}}/me
+Authorization: Bearer {{loginIE.response.body.$.token}}
+Accept: application/json
+
+### Register the Audit user
+POST {{host}}/api/{{version}}/register
+Content-Type: application/json
+
+{
+  "name": "Audit User",
+  "role": "Audit",
+  "email": "user@example.com",
+  "password": "<password>"
+}
+
+### Verify the Audit user
+GET {{host}}/api/{{version}}/verify?code=REPLACE_WITH_AUDIT_CODE_FROM_DB
+
+### Log in as the Audit user
+# @name loginAudit
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "audit.user@example.com",
+  "password": "12345678"
+}
+
+### Confirm the Audit token works (role should come back as "Audit")
+GET {{host}}/api/{{version}}/me
+Authorization: Bearer {{loginAudit.response.body.$.token}}
+Accept: application/json
+
+
+
+
+
+
+### Register the Audit user
+POST {{host}}/api/{{version}}/register
+Content-Type: application/json
+
+{
+  "name": "CEO User",
+  "role": "CEO",
+  "email": "user@example.com",
+  "password": "<password>"
+}
+
+
+

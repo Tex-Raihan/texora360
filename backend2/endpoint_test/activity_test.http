@@ -1,0 +1,177 @@
+ @host = http://localhost:8080
+@version = v0.1
+
+### The audit log (see docs/activity.md). Read-only: there is no route that
+### writes an activity row — the rows below are produced by the cost-sheet
+### writes in this file. Uses the seeded dev account (internal/devseed) so
+### this file works with no setup, same convention as buyer_test.http.
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### A write to audit. Creating the sheet records every opening value.
+# @name createCostSheet
+POST {{host}}/api/{{version}}/cost-sheets
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyer": "Acme Apparel",
+  "style": "Style-A1",
+  "season": "SS25",
+  "qty": 1000
+}
+
+### A patch, which records season and qty with both their old and new values.
+PATCH {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "season": "AW25",
+  "qty": 1200
+}
+
+### That sheet's whole history, newest first. Each row's "changes" array is
+### the full detail: path, action, oldValue, newValue per changed field.
+GET {{host}}/api/{{version}}/activities/costsheet/{{createCostSheet.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Same thing by the route the costing screen uses.
+GET {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}/activities
+Authorization: Bearer {{login.response.body.$.token}}
+
+### The cross-record feed (what the dashboard's Recent Activity card wants).
+GET {{host}}/api/{{version}}/activities?page=1&pageSize=20
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Filters: one entity type, one action, one field, a date range.
+GET {{host}}/api/{{version}}/activities?entityType=costsheet&action=patch
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+GET {{host}}/api/{{version}}/activities?field=season&from=2026-01-01
+Authorization: Bearer {{login.response.body.$.token}}
+
+### /users/:id/activities takes the numeric users.id, which the login
+### response doesn't carry (its userId is the public uuid) — /me does.
+# @name me
+GET {{host}}/api/{{version}}/me
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Everything one person did. Someone else's trail needs activity:read;
+### your own never does.
+GET {{host}}/api/{{version}}/users/{{me.response.body.$.id}}/activities
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Counts by action, entity type and status, over the same scope/filters.
+GET {{host}}/api/{{version}}/activities/stats
+Authorization: Bearer {{login.response.body.$.token}}
+
+### A malformed filter is a 400, not a silently ignored param.
+GET {{host}}/api/{{version}}/activities?entityId=abc
+Authorization: Bearer {{login.response.body.$.token}}
+
+### ---------------------------------------------------------------------
+### Changing a user's role (controllers/user_controller.go). Needs
+### user:manage. This is what makes users.role editable at all — and so
+### what makes actorRole on future activity rows meaningful.
+### ---------------------------------------------------------------------
+
+### The account list behind the role-permission screen.
+GET {{host}}/api/{{version}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Change one account's role. The response reports how many refresh
+### tokens were revoked and that an access token already in the user's
+### hands keeps the old role until it expires (up to 3 days).
+PATCH {{host}}/api/{{version}}/users/{{me.response.body.$.id}}/role
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "role": "IE",
+  "changeReason": "moved to industrial engineering"
+}
+
+### An unknown role is a 422, not an account locked out of everything.
+PATCH {{host}}/api/{{version}}/users/{{me.response.body.$.id}}/role
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "role": "Wizard"
+}
+
+### That role change, in the log. Note group *membership* changes are not
+### mirrored here — they live in rbac.AccessAudit only (see
+### docs/activity.md).
+GET {{host}}/api/{{version}}/activities/user/{{me.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### There is no write route — this must 404.
+POST {{host}}/api/{{version}}/activities
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "entityType": "costsheet",
+  "entityId": 1,
+  "action": "create"
+}
+
+### ---------------------------------------------------------------------
+### Comments and replies (controllers/activity_comment_controller.go).
+### The one thing a client may add to the log: always action=comment,
+### under the caller's own name.
+### ---------------------------------------------------------------------
+
+### A comment on the cost sheet created above.
+# @name sheetComment
+POST {{host}}/api/{{version}}/activities/costsheet/{{createCostSheet.response.body.$.id}}/comments
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "message": "Please re-check the FOB before submitting."
+}
+
+### A reply to it — any row in the timeline can be replied to, audit rows
+### included.
+POST {{host}}/api/{{version}}/activities/costsheet/{{createCostSheet.response.body.$.id}}/comments
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "message": "Done, updated.",
+  "parentId": {{sheetComment.response.body.$.id}}
+}
+
+### The sheet's timeline as the comments pane reads it: top-level rows,
+### each with replyCount and its thread embedded.
+GET {{host}}/api/{{version}}/cost-sheets/{{createCostSheet.response.body.$.id}}/activities?topLevel=true&withReplies=true
+Authorization: Bearer {{login.response.body.$.token}}
+
+### The dashboard's Recent Activity: every record, top-level only, with
+### orderBookId / itemUsn to link to.
+GET {{host}}/api/{{version}}/activities?topLevel=true&pageSize=6
+Authorization: Bearer {{login.response.body.$.token}}
+
+### One item line's timeline (replace 1 with a real item id): its own rows
+### and comments, plus the cost sheet saves that changed it.
+GET {{host}}/api/{{version}}/items/1/activities?topLevel=true&withReplies=true
+Authorization: Bearer {{login.response.body.$.token}}
+
+### A comment on an item line.
+POST {{host}}/api/{{version}}/activities/item/1/comments
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "message": "GSM looks wrong for this fabric."
+}

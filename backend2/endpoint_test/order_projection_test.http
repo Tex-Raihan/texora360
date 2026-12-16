@@ -1,0 +1,192 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### Every route below requires a token — see login_test.http for details.
+### Uses the seeded dev account (internal/devseed) so this file works with
+### no setup, same convention as orderbook_test.http.
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### Create a buyer first — OrderProjection.BuyerID must point at a real
+### buyer, since BuyerName is looked up from this row (see
+### models/order_projection.go).
+# @name createBuyer
+POST {{host}}/api/{{version}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerName": "RedTape",
+  "brand": "RTS"
+}
+
+### POST /api/order-projections — create an order-projection row. Note: any
+### "buyerName" sent here is ignored — the server always overwrites it with
+### the current buyer_name for buyerId (see OrderProjection.BeforeCreate).
+# @name createOrderProjection
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "projectionNumber": "PN-101",
+  "buyerId": {{createBuyer.response.body.$.id}},
+  "brand": "RTS",
+  "style": "H83003",
+  "product": "Fabric",
+  "itemDescription": "Shell Fabric",
+  "factory": "Factory A",
+  "orderType": "new_order",
+  "orderStatus": "dropped",
+  "orderQty": 5000,
+  "pcdDate": "2026-10-10",
+  "deliveryDate": "2026-09-15",
+  "fob": 4.50,
+  "cm": 2.10,
+  "smv": 20,
+  "epm": 0.11,
+  "productivity": 600,
+  "machineEarning": 35.00
+}
+
+### Create attempt with a non-existent buyerId — expect 422, since
+### fillBuyerName rejects an unknown buyer.
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "projectionNumber": "PN-BAD",
+  "buyerId": 999999,
+  "style": "BAD-1",
+  "orderType": "new_order",
+  "orderStatus": "dropped"
+}
+
+### Create attempt with an invalid orderType — expect 422 (oneof validation).
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "projectionNumber": "PN-BAD-TYPE",
+  "buyerId": {{createBuyer.response.body.$.id}},
+  "style": "BAD-2",
+  "orderType": "not_a_real_type",
+  "orderStatus": "dropped"
+}
+
+### Create attempt with an invalid orderStatus — expect 422 (oneof validation).
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "projectionNumber": "PN-BAD-STATUS",
+  "buyerId": {{createBuyer.response.body.$.id}},
+  "style": "BAD-3",
+  "orderType": "new_order",
+  "orderStatus": "not_a_real_status"
+}
+
+### GET /api/order-projections/:id — fetch the row just created.
+GET {{host}}/api/{{version}}/order-projections/{{createOrderProjection.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### GET /api/order-projections — list rows the caller owns (defaults to
+### ?scope=mine).
+GET {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### GET /api/order-projections with query params — NOTE: BaseController.List
+### (controllers/generic.go) doesn't parse query-string filters into
+### GenericService.Filters yet for any generic model, so order_status/
+### factory here are currently no-ops and this returns the same unfiltered
+### list as the plain GET above; order_status/style/product/brand/factory/
+### order_type/buyer_id are already allowlisted server-side
+### (controllers/registry.go) and ready for whenever List gains real
+### query-param filtering.
+GET {{host}}/api/{{version}}/order-projections?order_status=dropped&factory=Factory A
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### PUT /api/order-projections/:id — full replace.
+PUT {{host}}/api/{{version}}/order-projections/{{createOrderProjection.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "projectionNumber": "PN-101",
+  "buyerId": {{createBuyer.response.body.$.id}},
+  "brand": "RTS",
+  "style": "H83003",
+  "product": "Fabric",
+  "itemDescription": "Shell Fabric - revised",
+  "factory": "Factory B",
+  "orderType": "repeat_order",
+  "orderStatus": "in_discussion",
+  "orderQty": 6000,
+  "pcdDate": "2026-10-20",
+  "deliveryDate": "2026-09-25",
+  "fob": 4.75,
+  "cm": 2.25,
+  "smv": 22,
+  "epm": 0.12,
+  "productivity": 650,
+  "machineEarning": 38.00
+}
+
+### PATCH /api/order-projections/:id — partial update; fields left out of
+### the body (brand, factory, productivity, ...) must be unchanged in the
+### response.
+PATCH {{host}}/api/{{version}}/order-projections/{{createOrderProjection.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "orderStatus": "awaiting_po",
+  "fob": 5.00
+}
+
+### Confirm the PATCH kept everything else intact (brand still "RTS", style
+### still "H83003", productivity still 650).
+GET {{host}}/api/{{version}}/order-projections/{{createOrderProjection.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Re-point buyerId via PATCH — BuyerName in the response should switch to
+### the new buyer's name, not keep the old one.
+# @name createBuyer2
+POST {{host}}/api/{{version}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerName": "BlueWave"
+}
+
+###
+PATCH {{host}}/api/{{version}}/order-projections/{{createOrderProjection.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{createBuyer2.response.body.$.id}}
+}
+
+### Delete the order projection created above.
+DELETE {{host}}/api/{{version}}/order-projections/{{createOrderProjection.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Confirm it's gone (expect 404).
+GET {{host}}/api/{{version}}/order-projections/{{createOrderProjection.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json

@@ -1,0 +1,30 @@
+import '../models/price_quotation_row_model.dart';
+
+/// Mock rows for the price quotation approval table.
+const List<PriceQuotationRow> mockPriceQuotations = [
+  PriceQuotationRow(csNumber: 'G26-11', buyer: 'NEXT', style: 'H83003', itemName: 'Shell Fabric', itemDescription: 'Shell Fabric', source: 'Nominated', costPrice: '\$2.03', approvedPrice: '\$2.03', status: PriceQuotationStatus.waitingForCeo),
+  PriceQuotationRow(csNumber: 'G26-12', buyer: 'PREVIOUS', style: 'H83004', itemName: 'Lining Fabric', itemDescription: 'Lining Fabric', source: 'Non-Nominated', costPrice: '\$1.75', approvedPrice: '\$1.75', status: PriceQuotationStatus.waitingForBidding),
+  PriceQuotationRow(csNumber: 'G26-13', buyer: 'CURRENT', style: 'H83005', itemName: 'Padding Material', itemDescription: 'Padding Material', source: 'Nominated', costPrice: '\$0.95', approvedPrice: '\$0.95', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-14', buyer: 'PAST', style: 'H83006', itemName: 'Zipper', itemDescription: 'Zipper', source: 'Non-Nominated', costPrice: '\$0.50', approvedPrice: '\$0.50', status: PriceQuotationStatus.waitingForCeo),
+  PriceQuotationRow(csNumber: 'G26-15', buyer: 'NEXT', style: 'H83007', itemName: 'Button', itemDescription: 'Button', source: 'Nominated', costPrice: '\$0.20', approvedPrice: '\$0.20', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-16', buyer: 'CURRENT', style: 'H83008', itemName: 'Thread', itemDescription: 'Thread', source: 'Non-Nominated', costPrice: '\$0.10', approvedPrice: '\$0.10', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-17', buyer: 'NEW', style: 'H83009', itemName: 'Tag', itemDescription: 'Tag', source: 'Nominated', costPrice: '\$0.15', approvedPrice: '\$0.15', status: PriceQuotationStatus.waitingForCeo),
+  PriceQuotationRow(csNumber: 'G26-18', buyer: 'OLD', style: 'H83010', itemName: 'Elastic Band', itemDescription: 'Elastic Band', source: 'Non-Nominated', costPrice: '\$0.30', approvedPrice: '\$0.30', status: PriceQuotationStatus.waitingForAudit),
+  PriceQuotationRow(csNumber: 'G26-19', buyer: 'NEXT', style: 'H83011', itemName: 'Velcro', itemDescription: 'Velcro', source: 'Nominated', costPrice: '\$0.60', approvedPrice: '\$0.60', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-20', buyer: 'CURRENT', style: 'H83012', itemName: 'Buckle', itemDescription: 'Buckle', source: 'Nominated', costPrice: '\$1.00', approvedPrice: '\$1.00', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-21', buyer: 'OLD', style: 'H83013', itemName: 'Strap', itemDescription: 'Strap', source: 'Nominated', costPrice: '\$1.50', approvedPrice: '\$1.50', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-22', buyer: 'NEW', style: 'H83014', itemName: 'Fastener', itemDescription: 'Fastener', source: 'Nominated', costPrice: '\$0.80', approvedPrice: '\$0.80', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-23', buyer: 'CURRENT', style: 'H83015', itemName: 'Hook', itemDescription: 'Hook', source: 'Nominated', costPrice: '\$0.55', approvedPrice: '\$0.55', status: PriceQuotationStatus.waitingForAudit),
+  PriceQuotationRow(csNumber: 'G26-24', buyer: 'PREVIOUS', style: 'H83016', itemName: 'Loop', itemDescription: 'Loop', source: 'Non-Nominated', costPrice: '\$0.45', approvedPrice: '\$0.45', status: PriceQuotationStatus.waitingForCeo),
+  PriceQuotationRow(csNumber: 'G26-25', buyer: 'CURRENT', style: 'H83017', itemName: 'Clasp', itemDescription: 'Clasp', source: 'Nominated', costPrice: '\$0.75', approvedPrice: '\$0.75', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-26', buyer: 'OLD', style: 'H83018', itemName: 'Sewing Machine', itemDescription: 'Sewing Machine', source: 'Nominated', costPrice: '\$300.00', approvedPrice: '\$300.00', status: PriceQuotationStatus.waitingForBidding),
+  PriceQuotationRow(csNumber: 'G26-27', buyer: 'NEW', style: 'H83019', itemName: 'Fabric Cutter', itemDescription: 'Fabric Cutter', source: 'Nominated', costPrice: '\$150.00', approvedPrice: '\$150.00', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-28', buyer: 'NEXT', style: 'H83020', itemName: 'Iron', itemDescription: 'Iron', source: 'Nominated', costPrice: '\$50.00', approvedPrice: '\$50.00', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-29', buyer: 'CURRENT', style: 'H83021', itemName: 'Press', itemDescription: 'Press', source: 'Nominated', costPrice: '\$75.00', approvedPrice: '\$75.00', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-30', buyer: 'OLD', style: 'H83022', itemName: 'Steam Machine', itemDescription: 'Steam Machine', source: 'Nominated', costPrice: '\$125.00', approvedPrice: '\$125.00', status: PriceQuotationStatus.waitingForCeo),
+  PriceQuotationRow(csNumber: 'G26-31', buyer: 'NEW', style: 'H83023', itemName: 'Quality Control', itemDescription: 'Quality Control', source: 'Nominated', costPrice: '\$200.00', approvedPrice: '\$200.00', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-32', buyer: 'NEXT', style: 'H83024', itemName: 'Fabric Inspector', itemDescription: 'Fabric Inspector', source: 'Nominated', costPrice: '\$180.00', approvedPrice: '\$180.00', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-33', buyer: 'CURRENT', style: 'H83025', itemName: 'Sample Testing', itemDescription: 'Sample Testing', source: 'Nominated', costPrice: '\$220.00', approvedPrice: '\$220.00', status: PriceQuotationStatus.approved),
+  PriceQuotationRow(csNumber: 'G26-34', buyer: 'OLD', style: 'H83026', itemName: 'Fabric Roll', itemDescription: 'Fabric Roll', source: 'Non-Nominated', costPrice: '\$300.00', approvedPrice: '\$300.00', status: PriceQuotationStatus.waitingForAudit),
+  PriceQuotationRow(csNumber: 'G26-35', buyer: 'NEW', style: 'H83027', itemName: 'Storage Rack', itemDescription: 'Storage Rack', source: 'Nominated', costPrice: '\$350.00', approvedPrice: '\$350.00', status: PriceQuotationStatus.waitingForCeo),
+];

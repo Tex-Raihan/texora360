@@ -1,0 +1,380 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### Order Book against the Buyer master (#1849):
+###   - an order, PO or projection is only booked against a selectable buyer
+###     (Active, minimum setup met): 422 buyer_not_selectable otherwise;
+###   - brand must be one of the buyer's brands, and fobCurrency/cmCurrency
+###     one of its currencies or USD (422 oneof_buyer);
+###   - the order keeps the buyer's payer and bill-to entities
+###     (payerBuyerId / billToBuyerId, read-only);
+###   - an existing order stays editable, and takes new POs, after its buyer
+###     becomes Inactive. Only switching it to such a buyer is refused.
+###
+### Every route needs a token (see login_test.http). Uses the seeded dev
+### account (internal/devseed).
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### A Draft buyer (name only)
+# @name draftBuyer
+POST {{host}}/api/{{version}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerName": "Draft Buyer Co",
+  "brands": [{ "brandName": "Draft Brand" }]
+}
+
+### Book an order for it: 422 buyer_not_selectable (finish its setup and
+### activate it first)
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{draftBuyer.response.body.$.id}},
+  "styleNum": "STY-DRAFT-1",
+  "status": "24_new_order"
+}
+
+### A buyer with its minimum setup, created in one request
+# @name readyBuyer
+POST {{host}}/api/{{version}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "clientType": "Brand owner",
+  "clientLegalName": "Nordic Wear AB",
+  "buyerName": "Nordic Wear",
+  "label": "Key Account",
+  "buyerGroup": "Nordic Wear",
+  "country": "Sweden",
+  "region": "EU",
+  "registeredAddress": "Storgatan 1, Stockholm",
+  "billingSameAsRegistered": true,
+  "brands": [{ "brandName": "Nordic Kids" }, { "brandName": "Nordic Men" }],
+  "contacts": [
+    { "contactName": "Eva Berg", "email": "eva@nordic.example", "roles": ["PO"], "isPrimary": true },
+    { "contactName": "Olof Lind", "email": "ap@nordic.example", "roles": ["AccountsPayable"], "isPrimary": true }
+  ],
+  "shippingDestinations": [{ "destinationName": "Stockholm DC", "destinationCountry": "Sweden" }],
+  "sizeList": [{ "department": "KIDS", "productCategory": "Tops", "productType": "Tee", "sizeType": "Alpha" }],
+  "currencies": [{ "currency": "EUR" }, { "currency": "SEK" }],
+  "paymentTerms": [{ "paymentTerms": "TT 60 days", "countDaysFrom": "Invoice date", "incoterm": "FOB" }],
+  "exposures": [{ "exposureCap": 250000, "currency": "EUR", "currentExposure": 40000 }],
+  "otherCharges": [
+    { "chargeType": "Buying commission", "rate": 5, "chargeBasis": "% of value", "brand": "Nordic Kids" },
+    { "chargeType": "Commercial & Finance", "rate": 3 },
+    { "chargeType": "Testing fee", "rate": 0.2, "currency": "USD", "chargeBasis": "Per piece" }
+  ]
+}
+
+### Activate it ("Add Now")
+POST {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}/activate
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### What the New Order form shows once it is picked: legal, bill-to and
+### payer entities, the payer's terms and exposure, currencies (the first
+### is the default FOB/CM currency) and the primary PO contact
+GET {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}/order-context
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Brand not one of the buyer's, currency not one of its own or USD:
+### 422 oneof_buyer on brand and fobCurrency
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "brand": "Someone Else",
+  "styleNum": "STY-NW-1",
+  "fobCurrency": "GBP",
+  "status": "24_new_order"
+}
+
+### A brandId that isn't one of the buyer's brands: 422 oneof_buyer on
+### brandId (0 is never a brand row)
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "brandId": 999999,
+  "styleNum": "STY-NW-0",
+  "status": "24_new_order"
+}
+
+### Book by brandId alone: 201, and brand is filled in ("Nordic Men")
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "brandId": {{readyBuyer.response.body.$.brands[1].id}},
+  "styleNum": "STY-NW-2",
+  "status": "24_new_order"
+}
+
+### Book the order: 201. brandId is the "Nordic Kids" row's id.
+### payerBuyerId and billToBuyerId are the buyer itself (it has no separate
+### payer or bill-to entity). An empty currency is stored as USD.
+# @name order
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "brand": "Nordic Kids",
+  "styleNum": "STY-NW-1",
+  "fobCurrency": "EUR",
+  "status": "24_new_order"
+}
+
+### Add a PO to it: 201
+POST {{host}}/api/{{version}}/po-orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "orderBookId": {{order.response.body.$.id}},
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "poNumber": "NW-PO-1"
+}
+
+### A PO under that order for another buyer: 422 order_buyer (#1850: a
+### PO's buyer is its order's buyer)
+POST {{host}}/api/{{version}}/po-orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "orderBookId": {{order.response.body.$.id}},
+  "buyerId": {{draftBuyer.response.body.$.id}},
+  "poNumber": "NW-PO-X"
+}
+
+### The buyer's shipping destinations (with consignee) and primary PO and
+### Shipping contacts, as the Add PO page shows them (#1850)
+GET {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}/order-context
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### A projection with a brand that isn't the buyer's: 422 oneof_buyer
+### on brand (#1851: a projection's brand comes from its buyer's brands)
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "projection",
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "brand": "Someone Else",
+  "style": "STY-NW-P1",
+  "orderType": "new_order",
+  "orderStatus": "2720_projection_in_discussion"
+}
+
+### A projection by brandId: 201, and brand is filled in ("Nordic Men")
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "projection",
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "brandId": {{readyBuyer.response.body.$.brands[1].id}},
+  "style": "STY-NW-P2",
+  "orderType": "new_order",
+  "orderStatus": "2720_projection_in_discussion"
+}
+
+### A projection for the Draft buyer: 422 buyer_not_selectable
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "projection",
+  "buyerId": {{draftBuyer.response.body.$.id}},
+  "style": "STY-D-P1",
+  "orderType": "new_order",
+  "orderStatus": "2720_projection_in_discussion"
+}
+
+### Block capacity is exempt: any existing buyer, even a Draft one: 201
+POST {{host}}/api/{{version}}/order-projections
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "capacity",
+  "buyerId": {{draftBuyer.response.body.$.id}},
+  "factory": "Factory A",
+  "orderQty": 1000
+}
+
+### Read the buyer (for its version and brand rows)
+# @name buyerNow
+GET {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Rename "Nordic Kids" in the buyer master: 200. Sending a row's id
+### keeps it, so the brand row keeps its id.
+PUT {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}/sections/identity_contacts
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+If-Match: "{{buyerNow.response.body.$.version}}"
+
+{
+  "brands": [
+    { "id": {{buyerNow.response.body.$.brands[0].id}}, "brandName": "Nordic Kids Line", "brandCode": "{{buyerNow.response.body.$.brands[0].brandCode}}" },
+    { "id": {{buyerNow.response.body.$.brands[1].id}}, "brandName": "Nordic Men", "brandCode": "{{buyerNow.response.body.$.brands[1].brandCode}}" }
+  ]
+}
+
+### The order still points at the same brand row: brandId unchanged, and
+### brand keeps the name it was booked under ("Nordic Kids")
+GET {{host}}/api/{{version}}/orderbook/{{order.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### A standalone cost sheet with only a typed buyer name: 422 required on
+### buyerId (#1852: a cost sheet is costed for a buyer from the master)
+POST {{host}}/api/{{version}}/cost-sheets
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "buyer": "Nordic Wear", "style": "DEV-NW-1" }
+
+### A standalone cost sheet for the Draft buyer: 422 buyer_not_selectable
+POST {{host}}/api/{{version}}/cost-sheets
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "buyerId": {{draftBuyer.response.body.$.id}}, "style": "DEV-NW-1" }
+
+### A standalone cost sheet for the ready buyer: 201, buyerId kept and buyer
+### is the master's name ("Nordic Wear"), whatever name is typed
+# @name devSheet
+POST {{host}}/api/{{version}}/cost-sheets
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "buyerId": {{readyBuyer.response.body.$.id}}, "buyer": "typed", "style": "DEV-NW-1" }
+
+### Its feasibility stores the sheet's buyer: 201, buyerId is the buyer's
+### id and buyer "Nordic Wear", whatever buyer is sent
+POST {{host}}/api/{{version}}/feasibility
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "costSheetId": {{devSheet.response.body.$.id}}, "buyer": "typed", "style": "DEV-NW-1" }
+
+### The order's cost sheet (first rows saved): 201
+POST {{host}}/api/{{version}}/cost-sheets/order-book/{{order.response.body.$.id}}/rows
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "itemSets": [{ "itemName": "Tee", "setSMV": 10, "setMC": 20, "targetPercent": 60 }] }
+
+### ...carries the order's buyer: costSheet.buyerId is the buyer's id
+GET {{host}}/api/{{version}}/cost-sheets/order-book/{{order.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Costing defaults for the order (#1852): payTerm "TT 60 days · from
+### Invoice date · FOB" (the payer's), commercialPercent 3,
+### buyingCommissionPercent 5 (the Nordic Kids commission), and the Testing
+### fee among charges with appliedAs "" (reference only)
+GET {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}/costing-defaults?brand=Nordic%20Kids&factory=Factory%20B
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### For another brand the Nordic Kids commission doesn't apply:
+### buyingCommissionPercent null
+GET {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}/costing-defaults?brand=Nordic%20Men
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Deactivate the buyer
+POST {{host}}/api/{{version}}/buyers/{{readyBuyer.response.body.$.id}}/deactivate
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "reason": "Season closed" }
+
+### The order is still editable: 200
+PATCH {{host}}/api/{{version}}/orderbook/{{order.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+If-Match: "{{order.response.body.$.version}}"
+
+{ "factory": "Factory B" }
+
+### ...and still takes new POs: 201
+POST {{host}}/api/{{version}}/po-orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "orderBookId": {{order.response.body.$.id}},
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "poNumber": "NW-PO-2"
+}
+
+### Read the order again (for its version)
+# @name orderNow
+GET {{host}}/api/{{version}}/orderbook/{{order.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json
+
+### Switching it to a non-selectable buyer is refused: 422
+### buyer_not_selectable
+PATCH {{host}}/api/{{version}}/orderbook/{{order.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+If-Match: "{{orderNow.response.body.$.version}}"
+
+{ "buyerId": {{draftBuyer.response.body.$.id}} }
+
+### payerBuyerId is read-only: 400
+PATCH {{host}}/api/{{version}}/orderbook/{{order.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+If-Match: "{{orderNow.response.body.$.version}}"
+
+{ "payerBuyerId": {{draftBuyer.response.body.$.id}} }
+
+### A new order for the Inactive buyer: 422 buyer_not_selectable
+POST {{host}}/api/{{version}}/orderbook
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "buyerId": {{readyBuyer.response.body.$.id}},
+  "styleNum": "STY-NW-2",
+  "status": "24_new_order"
+}
+
+### The New Order buyer dropdown lists only selectable buyers
+GET {{host}}/api/{{version}}/buyers/summary?selectable=true
+Authorization: Bearer {{login.response.body.$.token}}
+Accept: application/json

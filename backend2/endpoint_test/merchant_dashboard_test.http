@@ -1,0 +1,45 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### Merchant (Merchandising) Dashboard — docs/merchant-dashboard.md.
+### One read for the whole dashboard, scoped like the cost sheet list: the
+### caller's own rows, or ?scope=all with costsheet:view.all (a Head of
+### Merchant). Uses the seeded dev account (internal/devseed), same as
+### orderbook_test.http.
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### The whole dashboard: stat cards + every section's counts and first 10 rows.
+GET {{host}}/api/{{version}}/merchant/dashboard
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Everything the caller's groups may see.
+GET {{host}}/api/{{version}}/merchant/dashboard?scope=all
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Header filters, and 5 rows per section (default 10, max 50).
+GET {{host}}/api/{{version}}/merchant/dashboard?buyer=Acme%20Apparel&factory=APEX&limit=5
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Conversation: open a thread (existing endpoint)...
+GET {{host}}/api/{{version}}/cost-sheets/1/messages?limit=30
+Authorization: Bearer {{login.response.body.$.token}}
+
+### ...reply (existing endpoint)...
+POST {{host}}/api/{{version}}/cost-sheets/1/messages
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "message": "Updated the trims, please review."
+}
+
+### ...and mark it read, which clears its unread count on the dashboard.
+POST {{host}}/api/{{version}}/cost-sheets/1/messages/read
+Authorization: Bearer {{login.response.body.$.token}}

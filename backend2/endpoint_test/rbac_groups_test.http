@@ -1,0 +1,161 @@
+@host = http://localhost:8080
+@version = v0.1
+
+### Group-based RBAC: group tree, members, permission ceilings, buyer
+### assignment and cost sheet sharing. Uses the seeded dev account, which the
+### boot backfill puts in the "Default" root group as ADMIN.
+###
+### Who may do what:
+###  - group admin calls need rbac:manage in a group at or above the target;
+###  - ceiling edits and deactivation are judged on the group's PARENT;
+###  - role permissions are global (rbac:manage over every group);
+###  - sharing needs share.any / share.mine on that cost sheet.
+# @name login
+POST {{host}}/api/{{version}}/login
+Content-Type: application/json
+
+{
+  "email": "dev@texora360.local",
+  "password": "DevPassword123!"
+}
+
+### Group tree (any signed-in user), ordered so a parent precedes its children
+GET {{host}}/api/{{version}}/rbac/groups/tree
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Create a merchant under the Default (super merchant) group.
+### Kinds nest top-down: SUPER_MERCHANT > MERCHANT > BUYER_GROUP.
+# @name createGroup
+POST {{host}}/api/{{version}}/rbac/groups
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "name": "Merchant One",
+  "kind": "MERCHANT",
+  "parentGroupId": 1
+}
+
+### Rename / describe (moving and activating have their own calls)
+PATCH {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "description": "Dhaka merchant" }
+
+### Move a group (and its whole subtree) under another parent; 0 = root
+POST {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/move
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "parentGroupId": 1 }
+
+### Deactivate / reactivate (an inactive group, and everything below it, confers no access)
+POST {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/active
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "active": true }
+
+### Members: a user can be in many groups, with a role in each
+GET {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/members
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+POST {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/members
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "userId": 2, "role": "Merchandiser" }
+
+###
+PATCH {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/members/2
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "role": "Head of Merchant" }
+
+###
+DELETE {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/members/2
+Authorization: Bearer {{login.response.body.$.token}}
+
+### A user's own memberships (anyone else's needs rbac:manage over every group)
+GET {{host}}/api/{{version}}/rbac/users/1/memberships
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Group permission ceiling. Empty = unrestricted. Effective permission of a
+### member = their role's permissions ∩ the ceiling of the group and of every
+### ancestor, so a child can never exceed its parent.
+GET {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/permissions
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+POST {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/permissions
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "permission": "costsheet:view.all" }
+
+###
+DELETE {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/permissions/costsheet:view.all
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Assign a buyer (and its child rows) to a merchant group
+POST {{host}}/api/{{version}}/rbac/groups/{{createGroup.response.body.$.id}}/buyers
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "buyerId": 1 }
+
+### Role permissions (global). :id is the role id; changes apply immediately.
+GET {{host}}/api/{{version}}/rbac/roles/9/permissions
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+POST {{host}}/api/{{version}}/rbac/roles/9/permissions
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{ "permission": "costsheet:view.all" }
+
+###
+DELETE {{host}}/api/{{version}}/rbac/roles/9/permissions/costsheet:view.all
+Authorization: Bearer {{login.response.body.$.token}}
+
+### ---- Sharing a cost sheet ------------------------------------------------
+### The grantee gets exactly the grant role's permissions on that one sheet
+### and its children (items, feasibility, ...). Grant roles: "Viewer" (read
+### the full sheet) and "Editor" (read + edit, no delete). Neither can share on.
+### granteeType is "group" (the group and everyone below it) or "user".
+
+### Share cost sheet 1 with a group
+# @name share
+POST {{host}}/api/{{version}}/cost-sheets/1/shares
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "granteeType": "group",
+  "granteeId": 2,
+  "role": "Viewer"
+}
+
+### Share with one user, until a date
+POST {{host}}/api/{{version}}/cost-sheets/1/shares
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "granteeType": "user",
+  "granteeId": 3,
+  "role": "Editor",
+  "expiresAt": "2027-01-01T00:00:00Z"
+}
+
+### Who has access (add ?all=true to include revoked/expired)
+GET {{host}}/api/{{version}}/cost-sheets/1/shares
+Authorization: Bearer {{login.response.body.$.token}}
+
+### Revoke
+DELETE {{host}}/api/{{version}}/cost-sheets/1/shares/{{share.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}

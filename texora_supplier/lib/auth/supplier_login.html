@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Texora360</title>
+  <link rel="icon" type="image/png" href="../../../favicon.png">
+  <link rel="stylesheet" href="../../../auth/auth.css">
+</head>
+<body>
+  <!-- Supplier sign-in page: logo, account fields, Remember me, and Sign In. -->
+  <main class="auth-card">
+    <img class="logo" src="../../../images/login-card-logo.png" alt="Texora360">
+
+    <h1>Welcome Back!</h1>
+    <p class="subtitle">Sign in to access your dashboard.</p>
+
+    <div id="message" class="message" role="alert"></div>
+
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label class="field-label" for="email">Employee ID or Email</label>
+        <input id="email" name="email" type="text" autocomplete="username"
+               placeholder="Enter your employee id or email" required>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="password">Password</label>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password"
+                 autocomplete="current-password" placeholder="Enter a password" required>
+          <button type="button" class="toggle-password" data-target="password"
+                  aria-label="Show password"></button>
+        </div>
+      </div>
+
+      <label class="checkbox-row">
+        <input id="remember" type="checkbox">
+        Remember me
+      </label>
+
+      <button id="submit" class="primary" type="submit">Sign In</button>
+    </form>
+
+    <div class="links">
+      <a href="supplier_password.html?v=1">Forgot password?</a>
+      <a
+        href="../../../index.html#/supplier/signup"
+        target="_top"
+        onclick="window.top.location.assign('../../../index.html#/supplier/signup'); return false;"
+      >Create an account</a>
+    </div>
+  </main>
+
+  <script src="../../../auth/auth.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var auth = window.TexoraAuth;
+      var form = document.getElementById('login-form');
+      var submit = document.getElementById('submit');
+      var message = document.getElementById('message');
+      var emailInput = document.getElementById('email');
+      var passwordInput = document.getElementById('password');
+      var remember = document.getElementById('remember');
+
+      auth.wirePasswordToggles();
+
+      // "Remember me" restores only the identifier; the password is never
+      // stored, so the user always types it.
+      var saved = auth.loadRememberedCredentials();
+      if (saved !== null) {
+        emailInput.value = saved.email;
+        remember.checked = true;
+      }
+
+      // Arrived here straight from signup.html. The account exists but is
+      // unverified until the emailed link is opened (backend2 rejects the
+      // login with "Verify your email first" until then), so carry that
+      // instruction over rather than dropping the user on a bare form.
+      var registered = new URLSearchParams(window.location.search).get('registered');
+      if (registered) {
+        emailInput.value = registered;
+        auth.showMessage(
+          message,
+          'Account created. Open the verification link we sent to ' +
+            registered + ', then sign in below.',
+          'success'
+        );
+        passwordInput.focus();
+      }
+
+      // Back from "Set your password" (supplier_password.html): an invited
+      // internal supplier, or anyone who reset a forgotten password.
+      if (new URLSearchParams(window.location.search).get('set')) {
+        passwordInput.value = '';
+        auth.showMessage(message, 'Password set. Sign in with your email and new password.', 'success');
+        emailInput.focus();
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        auth.clearMessage(message);
+
+        var email = emailInput.value.trim();
+        var password = passwordInput.value;
+
+        if (!email || !password) {
+          auth.showMessage(message, 'Enter your employee id/email and password', 'error');
+          return;
+        }
+
+        submit.disabled = true;
+        submit.textContent = 'Signing in...';
+
+        try {
+          // backend2 replies with { token, refreshToken, role, name, ... }.
+          var data = await auth.postJson('/login', { email: email, password: password });
+
+          // This app is only for suppliers; staff sign in to texora360.
+          if (data.role !== 'Supplier') {
+            throw new Error('This sign-in is for suppliers. Staff accounts sign in to the Texora 360 app.');
+          }
+          // An approved supplier goes to the portal, any other to the step
+          // of its own application.
+          var destination = await supplierDestination(data.token);
+
+          auth.saveSession(data);
+          auth.saveRememberedCredentials(remember.checked ? email : null);
+          window.top.location.replace(destination);
+        } catch (error) {
+          auth.showMessage(message, error.message, 'error');
+          // An account that never verified its email can still do that here.
+          if (/verify/i.test(error.message)) {
+            var link = document.createElement('a');
+            link.href = '../../../index.html#/supplier/verify-email?email=' + encodeURIComponent(email);
+            link.target = '_top';
+            link.textContent = ' Enter the verification code';
+            message.appendChild(link);
+          }
+          submit.disabled = false;
+          submit.textContent = 'Sign In';
+        }
+      });
+
+      // The portal page a signed-out visitor was opening (a bid invitation
+      // email's link, say), saved by web/index.html or supplier_routes.dart
+      // under 'supplier_return_to'. It's used once; only portal pages count.
+      function portalReturnTo() {
+        var route = null;
+        try {
+          route = sessionStorage.getItem('supplier_return_to');
+          sessionStorage.removeItem('supplier_return_to');
+        } catch (e) {
+          return null;
+        }
+        if (!route || route.indexOf('/supplier/') !== 0) return null;
+        var path = route.split('?')[0].replace(/\/$/, '');
+        var notPortal = ['/supplier/login', '/supplier/landing', '/supplier/signup',
+          '/supplier/verify-email', '/supplier/set-password'];
+        if (notPortal.indexOf(path) !== -1) return null;
+        return '../../../index.html#' + route;
+      }
+
+      // GET /supplier-portal/me decides where a supplier goes: an approved one
+      // to the page it was opening, else the portal dashboard, one in review (with Source/Audit, or sent on
+      // to the CEO) to the result page, and a draft or rejected application
+      // back where it was left (General Information until it is filled in,
+      // then Commercial Information). Routes: supplier_paths.dart.
+      async function supplierDestination(token) {
+        var response;
+        try {
+          response = await fetch(auth.apiBaseUrl() + '/supplier-portal/me', {
+            headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/json' },
+          });
+        } catch (e) {
+          throw new Error('Cannot reach the server at ' + auth.apiBaseUrl() + '. Is backend2 running?');
+        }
+        if (!response.ok) {
+          throw new Error('Could not load your application (' + response.status + ')');
+        }
+        var supplier = await response.json();
+        switch (supplier.status) {
+          case '32_supplier_active':
+            return portalReturnTo() || '../../../index.html#/supplier/dashboard';
+          case '31_supplier_add':
+          case '34_supplier_sent_for_approval':
+            return '../../../index.html#/supplier/application-submitted';
+          default: // 30_supplier_draft, 33_supplier_rejected
+            var documents = supplier.documents || {};
+            var generalDone = supplier.website && supplier.address && documents.businessProfileUrl;
+            return generalDone
+              ? '../../../index.html#/supplier/commercial-information'
+              : '../../../index.html#/supplier/general-information';
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
