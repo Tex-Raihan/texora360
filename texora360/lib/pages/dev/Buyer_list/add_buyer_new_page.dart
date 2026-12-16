@@ -1528,6 +1528,7 @@ bool get isUploading =>
     TextEditingController controller,
     List<String> options, {
     bool required = false,
+    ValueChanged<String>? onChanged,
   }) {
     final text = controller.text.trim();
     final value = text.isEmpty ? null : text;
@@ -1557,7 +1558,10 @@ bool get isUploading =>
         FilterDropdownWidget(
           label: value ?? hint,
           options: options,
-          onSelected: (v) => setState(() => controller.text = v),
+          onSelected: (v) => setState(() {
+            controller.text = v;
+            onChanged?.call(v);
+          }),
           width: double.infinity,
           height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1646,6 +1650,8 @@ bool get isUploading =>
             _countryController,
             buyerCountries,
             required: false,
+            // Fills the region; another one can still be picked after.
+            onChanged: (v) => _regionController.text = regionOfCountry(v) ?? '',
           ),
           _dropdown(
             'Region',

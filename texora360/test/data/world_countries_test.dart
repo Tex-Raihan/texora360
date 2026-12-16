@@ -38,4 +38,22 @@ void main() {
     expect(countryFlagEmoji('UK'), '🇬🇧');
     expect(countryFlagEmoji('Somewhere'), isNull);
   });
+
+  test('a country gives its region', () {
+    expect(regionOfCountry('India'), 'South Asia');
+    expect(regionOfCountry('USA'), 'North America');
+    expect(regionOfCountry('Germany'), 'Western Europe');
+    expect(regionOfCountry('Antarctica'), isNull);
+    expect(regionOfCountry('Somewhere'), isNull);
+    final without = [
+      for (final country in buyerCountries)
+        if (!buyerRegions.contains(regionOfCountry(country))) country,
+    ];
+    expect(without, [
+      'Antarctica',
+      'Bouvet Island',
+      'French Southern Territories',
+      'Heard and McDonald Islands',
+    ]);
+  });
 }

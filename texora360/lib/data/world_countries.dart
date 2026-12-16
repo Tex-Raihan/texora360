@@ -280,3 +280,55 @@ String? countryFlagEmoji(String value) {
     for (final unit in code.codeUnits) unit - 0x41 + 0x1F1E6,
   ]);
 }
+
+/// The country codes of each region of the buyer form. Antarctica and the
+/// uninhabited islands around it are in none.
+const Map<String, String> _regionCountryCodes = {
+  'South Asia':
+      'AF BD BT IN MV NP PK LK',
+  'Southeast Asia':
+      'BN KH ID LA MY MM PH SG TH TL VN',
+  'East Asia':
+      'CN HK JP KP KR MO MN TW',
+  'Central Asia':
+      'KZ KG TJ TM UZ',
+  'Middle East':
+      'BH IR IQ IL JO KW LB OM PS QA SA SY TR AE YE',
+  'North Africa':
+      'DZ EG LY MA SD TN EH',
+  'West Africa':
+      'BJ BF CV CI GM GH GN GW LR ML MR NE NG SH SN SL TG',
+  'Central Africa':
+      'CM CF TD CG CD GQ GA ST',
+  'East Africa':
+      'IO BI KM DJ ER ET KE MG MW MU YT MZ RE RW SC SO SS TZ UG ZM ZW',
+  'Southern Africa':
+      'AO BW SZ LS NA ZA',
+  'Northern Europe':
+      'AX DK EE FO FI IS LV LT NO SJ SE',
+  'Western Europe':
+      'AT BE FR DE GG IE IM JE LI LU MC NL CH GB',
+  'Southern Europe':
+      'AL AD BA HR CY GI GR XK IT MT ME MK PT SM RS SI ES VA',
+  'Eastern Europe':
+      'AM AZ BY BG CZ GE HU MD PL RO RU SK UA',
+  'North America':
+      'BM CA GL MX PM US',
+  'Central America':
+      'BZ CR SV GT HN NI PA',
+  'Caribbean':
+      'AI AG AW BS BB BQ VG KY CU CW DM DO GD GP HT JM MQ MS PR BL KN LC MF VC SX TT TC VI',
+  'South America':
+      'AR BO BR CL CO EC FK GF GY PY PE GS SR UY VE',
+  'Oceania':
+      'AS AU CX CC CK FJ PF GU KI MH FM NR NC NZ NU NF MP PW PG PN WS SB TK TO TV UM VU WF',
+};
+
+final Map<String, String> _regionByCode = {
+  for (final MapEntry(key: region, value: codes) in _regionCountryCodes.entries)
+    for (final code in codes.split(' ')) code: region,
+};
+
+/// The region a country belongs to, or null when it has none.
+String? regionOfCountry(String value) =>
+    _regionByCode[worldCountryCodes[canonicalCountryName(value)]];
