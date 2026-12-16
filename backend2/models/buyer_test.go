@@ -187,3 +187,13 @@ func TestBuyerDuplicateKeys(t *testing.T) {
 		t.Errorf("only ID matches are hard")
 	}
 }
+
+func TestCountryKeyMatchesShortNames(t *testing.T) {
+	for short, full := range map[string]string{
+		"USA": "United States", " uk ": "United Kingdom", "UAE": "United Arab Emirates", "india": "India",
+	} {
+		if countryKey(short) != countryKey(full) {
+			t.Errorf("%q and %q should be the same country", short, full)
+		}
+	}
+}

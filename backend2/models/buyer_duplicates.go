@@ -74,7 +74,19 @@ func BuyerIDKey(s string) string {
 	return b.String()
 }
 
-func countryKey(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+func countryKey(s string) string {
+	key := strings.ToLower(strings.TrimSpace(s))
+	// Short names saved by earlier versions of the buyer form.
+	switch key {
+	case "us", "usa":
+		return "united states"
+	case "uk":
+		return "united kingdom"
+	case "uae":
+		return "united arab emirates"
+	}
+	return key
+}
 
 // BuyerDuplicateQuery is the identity being checked. ExcludeID is the
 // buyer's own id when editing (0 for a new buyer).

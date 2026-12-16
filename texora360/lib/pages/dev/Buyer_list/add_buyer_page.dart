@@ -4,6 +4,7 @@ import 'package:texora360/model/permission/permission_codes.dart';
 import 'package:texora360/widgets/permission_guard.dart';
 import 'package:go_router/go_router.dart';
 import '../../../data/buyer_form_options.dart';
+import '../../../data/world_countries.dart';
 import '../../../model/buyer/buyer.dart';
 import '../../../model/client/client.dart';
 import '../../../model/status/statusmap.dart';
@@ -131,15 +132,15 @@ class _AddBuyerPageState extends State<AddBuyerPage> {
   };
   static const _countryPhoneCodes = {
     'Bangladesh': 'BD',
-    'USA': 'US',
+    'United States': 'US',
     'Canada': 'CA',
-    'UK': 'GB',
+    'United Kingdom': 'GB',
     'Germany': 'DE',
     'France': 'FR',
     'India': 'IN',
     'China': 'CN',
     'Australia': 'AU',
-    'UAE': 'AE',
+    'United Arab Emirates': 'AE',
   };
   final _websiteController = TextEditingController();
   final _addressController = TextEditingController();
@@ -384,8 +385,8 @@ class _AddBuyerPageState extends State<AddBuyerPage> {
     _websiteController.text = buyer.website;
     _addressController.text = buyer.hqAddress;
     _buyerGroupController.text = buyer.buyerGroup;
-    _countryController.text = buyer.country;
-    _phoneCountryCode = _countryPhoneCodes[buyer.country] ?? _phoneCountryCode;
+    _countryController.text = canonicalCountryName(buyer.country);
+    _phoneCountryCode = _countryPhoneCodes[_countryController.text] ?? _phoneCountryCode;
     _regionController.text = buyer.region;
     _certificatesController.text = buyer.requiredCertificates.join(',');
     _labelController.text = buyer.label;
@@ -492,7 +493,7 @@ class _AddBuyerPageState extends State<AddBuyerPage> {
       ..addAll([
         for (final item in buyer.shippingDestinations)
           _ShippingRow()
-            ..country.text = item.destinationCountry
+            ..country.text = canonicalCountryName(item.destinationCountry)
             ..address.text = item.address
             ..portOfLoad.text = item.portOrigin
             ..portOfDischarge.text = item.portDestination,

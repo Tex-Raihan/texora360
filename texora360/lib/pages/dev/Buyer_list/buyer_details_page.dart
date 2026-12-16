@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:texora360/data/world_countries.dart';
 import 'package:texora360/model/buyer/buyer.dart';
 import 'package:texora360/pages/dev/Buyer_list/buyer_nomination_changes_section.dart';
 import 'package:texora360/services/fetchapi.dart';
@@ -2258,25 +2259,7 @@ String _formatCountry(String value) => _countryDetails(value).$2;
   final country = value.trim();
   if (country.isEmpty) return (null, '—');
 
-  const countries = <String, (String, String)>{
-    'US': ('🇺🇸', 'United States'),
-    'USA': ('🇺🇸', 'United States'),
-    'UNITED STATES': ('🇺🇸', 'United States'),
-    'UK': ('🇬🇧', 'United Kingdom'),
-    'UNITED KINGDOM': ('🇬🇧', 'United Kingdom'),
-    'GERMANY': ('🇩🇪', 'Germany'),
-    'FRANCE': ('🇫🇷', 'France'),
-    'INDIA': ('🇮🇳', 'India'),
-    'CHINA': ('🇨🇳', 'China'),
-    'BANGLADESH': ('🇧🇩', 'Bangladesh'),
-    'CANADA': ('🇨🇦', 'Canada'),
-    'AUSTRALIA': ('🇦🇺', 'Australia'),
-    'UAE': ('🇦🇪', 'United Arab Emirates'),
-    'UNITED ARAB EMIRATES': ('🇦🇪', 'United Arab Emirates'),
-  };
-
-  final match = countries[country.toUpperCase()];
-  return match ?? (null, country);
+  return (countryFlagEmoji(country), canonicalCountryName(country));
 }
 
 String _formatCurrency(String value) {

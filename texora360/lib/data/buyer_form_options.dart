@@ -1,18 +1,8 @@
 import 'size_groups.dart';
+import 'world_countries.dart';
 
 /// Static domain choices used by the Add Buyer form.
-const List<String> buyerCountries = [
-  'USA',
-  'UK',
-  'Germany',
-  'France',
-  'India',
-  'China',
-  'Bangladesh',
-  'Canada',
-  'Australia',
-  'UAE',
-];
+final List<String> buyerCountries = worldCountryCodes.keys.toList();
 
 const List<String> buyerCategories = [
   'Retailer',
@@ -67,13 +57,33 @@ const List<String> buyerCertificates = [
   'OEKO-TEX',
   'GOTS',
 ];
+/// Sales regions of the world, from continents down to their parts.
 const List<String> buyerRegions = [
-  'North America',
-  'Europe',
-  'Asia Pacific',
-  'Middle East',
   'Africa',
+  'Asia',
+  'Asia Pacific',
+  'Caribbean',
+  'Central Africa',
+  'Central America',
+  'Central Asia',
+  'East Africa',
+  'East Asia',
+  'Eastern Europe',
+  'Europe',
   'Latin America',
+  'Middle East',
+  'North Africa',
+  'North America',
+  'Northern Europe',
+  'Oceania',
+  'South America',
+  'South Asia',
+  'Southeast Asia',
+  'Southern Africa',
+  'Southern Europe',
+  'Sub-Saharan Africa',
+  'West Africa',
+  'Western Europe',
 ];
 const List<String> buyerProductCategories = [
   'T-Shirts',

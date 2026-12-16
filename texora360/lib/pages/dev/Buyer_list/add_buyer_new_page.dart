@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:texora360/model/client/client.dart';
 import '../../../data/buyer_form_options.dart';
+import '../../../data/world_countries.dart';
 import '../../../data/nomination_options.dart';
 import '../../../model/status/statusmap.dart';
 import '../../../model/supplier/supplier_model.dart';
@@ -380,7 +381,7 @@ class AddBuyerNewPageState extends State<AddBuyerNewPage> {
     _displayNameController.text = c.buyerName;
     _labelController.text = c.label;
     _buyerGroupController.text = c.buyerGroup;
-    _countryController.text = c.country;
+    _countryController.text = canonicalCountryName(c.country);
     _regionController.text = c.region;
     _registrationNoController.text = c.registrationNo;
     _taxIdController.text = c.taxId;
@@ -433,7 +434,7 @@ class AddBuyerNewPageState extends State<AddBuyerNewPage> {
         for (final m in c.shippingDestinations)
           _ShippingRow()
             ..loaded = m
-            ..country.text = m.destinationCountry
+            ..country.text = canonicalCountryName(m.destinationCountry)
             ..destinationName.text = m.destinationName
             ..address.text = m.address
             ..cityRegion.text = m.cityRegion
