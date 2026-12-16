@@ -451,8 +451,7 @@ final GoRouter router = GoRouter(
       path: '/dev/materials-booking/create',
       pageBuilder: (context, state) => NoTransitionPage(
         child: CreateBookingPage(
-          csNumber: state.uri.queryParameters['cs'] ?? '',
-          usn: state.uri.queryParameters['usn'],
+          itemId: int.tryParse(state.uri.queryParameters['item'] ?? '') ?? 0,
         ),
       ),
     ),

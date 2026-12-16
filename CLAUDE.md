@@ -91,6 +91,11 @@ including all suppliers, buyers and orders. `seed_capacity_2025_2026.sql`
 followed by `seed_demo_masterdata.sql` is an alternative dataset that replaces
 this one; do not mix them.
 
+To have lines to book on the Materials Booking page, run
+`.local/seed_booking_demo.sql` the same way after the two above (local file, not
+in git). It approves the demo POs, consumption and supplier prices, and deletes
+every local booking first.
+
 ## Checks
 
 ```bash

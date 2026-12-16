@@ -1,101 +1,155 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/mock_materials_booking_detail.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_text_styles.dart';
+import '../../../model/materials_booking/materials_booking_model.dart';
+import '../../../services/fetchapi.dart';
 import '../../../utility/responsive.dart';
+import '../../../widgets/multi_select_popover_dropdown.dart';
 import '../../../widgets/page_layout.dart';
 import '../../../widgets/selecting_and_copying_text.dart';
-import '../../../widgets/multi_select_popover_dropdown.dart';
 import 'booking_workflow_widgets.dart';
 
-/// Create Bulk Booking page opened from the Materials Booking top bar button.
+/// Books many lines with one supplier: pick the supplier, tick the lines it
+/// is approved for, and send. Each ticked line becomes its own booking.
 class CreateBulkBookingPage extends StatefulWidget {
-  const CreateBulkBookingPage({super.key});
+  final FetchApi? api;
+
+  const CreateBulkBookingPage({super.key, this.api});
 
   @override
   State<CreateBulkBookingPage> createState() => _CreateBulkBookingPageState();
 }
 
-class _CreateBulkBookingPageState extends State<CreateBulkBookingPage> {
-  late final MaterialsBookingDetail _initial =
-      MockMaterialsBookingDetailData.emptyBulk();
+/// The line filters, in the order shown.
+final _filters = <String, String Function(MaterialsBookingItem)>{
+  'Buyer': (i) => i.buyer,
+  'Style No': (i) => i.style,
+  'CS Number': (i) => i.csNumber,
+  'USN': (i) => i.usn,
+  'Category': (i) => i.category,
+  'Item Name': (i) => i.itemName,
+};
 
-  String _supplier = '';
-  List<String> _buyers = const [];
-  List<String> _styles = const [];
-  List<String> _csNumbers = const [];
-  List<String> _usns = const [];
-  List<String> _categories = const [];
-  List<String> _itemNames = const [];
-  String _paymentTerm = 'LC 90 days';
-  String _deliveryLocation = 'GEAL';
-  String _partialDelivery = 'Not allowed';
-  String _deliveryDate = '';
-  String _transportMode = '';
-  late List<BookingBreakdownRow> _rows;
+class _CreateBulkBookingPageState extends State<CreateBulkBookingPage> {
+  late final FetchApi _api = widget.api ?? FetchApi();
+
+  /// The lines with something left to book; null while loading.
+  List<MaterialsBookingItem>? _items;
+  Object? _error;
+  List<String> _locations = const [];
+  MaterialsBookingTerms _terms = const MaterialsBookingTerms();
+  int? _supplierId;
+  List<BookingLine> _lines = const [];
+  Map<String, List<String>> _picked = const {};
+  bool _sending = false;
 
   @override
   void initState() {
     super.initState();
-    _rows = _initial.breakdownRows.map((r) => r.copy()).toList();
+    _load();
+    fetchBookingLocations(_api).then((names) {
+      if (mounted) setState(() => _locations = names);
+    });
   }
 
-  Future<void> _pickHeaderDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(2026, 12, 15),
-      firstDate: DateTime(2024),
-      lastDate: DateTime(2030),
-    );
-    if (picked != null && mounted) {
-      setState(() => _deliveryDate = formatBookingDate(picked));
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final items = await _api.fetchAllMaterialsBookingItems();
+      if (!mounted) return;
+      setState(() => _items = items.where((i) => i.canBook).toList());
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
     }
   }
 
-  void _showDescriptionListDialog() {
-    showDialog<void>(
+  Map<int, String> get _suppliers => bookingSupplierLabels({
+    for (final i in _items ?? const <MaterialsBookingItem>[])
+      for (final s in i.suppliers) s.supplierId: s.name,
+  });
+
+  void _pickSupplier(int id) => setState(() {
+    _supplierId = id;
+    _picked = const {};
+    _lines = [
+      for (final item in _items!)
+        if (item.supplier(id) case final supplier?)
+          BookingLine(item: item, supplier: supplier),
+    ];
+  });
+
+  bool _matches(BookingLine line, {String? except}) =>
+      _picked.entries.every(
+        (e) =>
+            e.key == except ||
+            e.value.isEmpty ||
+            e.value.contains(_filters[e.key]!(line.item)),
+      );
+
+  List<BookingLine> get _visible => _lines.where(_matches).toList();
+
+  /// A filter's values among the lines the other filters leave.
+  List<String> _options(String filter) => {
+    for (final l in _lines)
+      if (_matches(l, except: filter)) _filters[filter]!(l.item),
+  }.toList()..sort();
+
+  void _message(String text) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(text)));
+
+  /// Only lines on screen are sent: a ticked line a filter hides is not.
+  List<BookingLine> get _selected =>
+      _visible.where((l) => l.selected).toList();
+
+  Future<void> _send() async {
+    if (_supplierId == null) return _message('Please select a supplier first');
+    final selected = _selected;
+    if (selected.isEmpty) return _message('Tick the items to book first');
+    for (final line in selected) {
+      final problem = line.problem;
+      if (problem != null) return _message('${line.item.usn}: $problem');
+    }
+    if (!await confirmBooking(
+      context,
+      supplier: selected.first.supplier.name,
+      lines: selected,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _sending = true);
+
+    // One request per line: backend2 books a line at a time. A refused line
+    // stays ticked with its reason; the others are already booked.
+    final failures = <String>[];
+    for (final line in selected) {
+      try {
+        final updated = await _api.createMaterialsBooking(
+          itemId: line.item.itemId,
+          supplierId: line.supplier.supplierId,
+          qty: line.qty,
+          terms: _terms,
+        );
+        if (!mounted) return;
+        setState(() => _adopt(line, updated));
+      } catch (e) {
+        failures.add(
+          '${line.item.usn} (${line.item.itemName}): ${bookingErrorText(e)}',
+        );
+      }
+      if (!mounted) return;
+    }
+    setState(() => _sending = false);
+
+    final booked = selected.length - failures.length;
+    if (failures.isEmpty) {
+      return _message('$booked booking${booked == 1 ? '' : 's'} saved');
+    }
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          'Item Description List',
-          style: AppTextStyles.sectionTitle.copyWith(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: SizedBox(
-            width: double.maxFinite,
-            child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text('Shell Fabric'),
-                subtitle: Text('80% Polyester, 20% Cotton — 160 GSM'),
-              ),
-              Divider(height: 1),
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text('Cotton Blend'),
-                subtitle: Text('90% Cotton, 10% Polyester — 180 GSM'),
-              ),
-              Divider(height: 1),
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text('Denim Fabric'),
-                subtitle: Text('98% Cotton, 2% Elastane — 11.5 oz'),
-              ),
-            ],
-          ),
-          ),
-        ),
+        title: Text('$booked saved, ${failures.length} not saved'),
+        content: SingleChildScrollView(child: Text(failures.join('\n\n'))),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -106,331 +160,147 @@ class _CreateBulkBookingPageState extends State<CreateBulkBookingPage> {
     );
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
+  /// Puts a booked line's new balance in place, or drops it once covered.
+  void _adopt(BookingLine line, MaterialsBookingItem updated) {
+    _items = [
+      for (final i in _items!)
+        if (i.itemId != updated.itemId) i else if (updated.canBook) updated,
+    ];
+    _lines = [
+      for (final l in _lines)
+        if (!identical(l, line))
+          l
+        else if (updated.canBook)
+          BookingLine(item: updated, supplier: line.supplier),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
+    final gap = SizedBox(height: Responsive.isMobile(context) ? 12 : 16);
+    final items = _items;
 
     return PageLayout(
       content: AppSelectionArea(
         child: SafeArea(
           child: SingleChildScrollView(
-            child: Padding(
-              padding: Responsive.pagePadding(context),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BookingTopBar(
-                    title: 'Create Bulk Booking',
-                    onGeneratePdf: () =>
-                        _showMessage('Bulk Booking PDF generated'),
-                    onSaveDraft: () => _showMessage('Bulk Booking draft saved'),
-                    onSendToSupplier: () => _showMessage(
-                      _supplier.isEmpty
-                          ? 'Please select a supplier first'
-                          : 'Bulk booking sent to $_supplier',
-                    ),
-                  ),
-                  SizedBox(height: isMobile ? 12 : 16),
-                  BookingWorkflowStepperCard(steps: _initial.steps),
-                  SizedBox(height: isMobile ? 12 : 16),
-                  _BulkBookingInformationCard(
-                    supplier: _supplier,
-                    buyers: _buyers,
-                    styles: _styles,
-                    csNumbers: _csNumbers,
-                    usns: _usns,
-                    categories: _categories,
-                    itemNames: _itemNames,
-                    paymentTerm: _paymentTerm,
-                    deliveryLocation: _deliveryLocation,
-                    partialDelivery: _partialDelivery,
-                    deliveryDate: _deliveryDate,
-                    transportMode: _transportMode,
-                    onSupplierChanged: (v) => setState(() => _supplier = v),
-                    onBuyersChanged: (v) => setState(() => _buyers = v),
-                    onStylesChanged: (v) => setState(() => _styles = v),
-                    onCsChanged: (v) => setState(() => _csNumbers = v),
-                    onUsnsChanged: (v) => setState(() => _usns = v),
-                    onCategoriesChanged: (v) => setState(() => _categories = v),
-                    onItemNamesChanged: (v) => setState(() => _itemNames = v),
-                    onSeeDescriptionList: _showDescriptionListDialog,
-                    onPaymentTermChanged: (v) =>
-                        setState(() => _paymentTerm = v),
-                    onDeliveryLocationChanged: (v) =>
-                        setState(() => _deliveryLocation = v),
-                    onPartialDeliveryChanged: (v) =>
-                        setState(() => _partialDelivery = v),
-                    onPickDeliveryDate: _pickHeaderDate,
-                    onTransportModeChanged: (v) =>
-                        setState(() => _transportMode = v),
-                  ),
-                  SizedBox(height: isMobile ? 12 : 16),
-                  BookingBreakdownSection(
-                    isBulk: true,
-                    rows: _rows,
-                    onAddRow: () => setState(() {
-                      _rows.add(BookingBreakdownRow());
-                    }),
-                    onDuplicateRow: (index) => setState(() {
-                      _rows.insert(index + 1, _rows[index].copy());
-                    }),
-                    onDeleteRow: (index) => setState(() {
-                      if (_rows.length > 1) _rows.removeAt(index);
-                    }),
-                    onExport: () =>
-                        _showMessage('Exporting bulk booking breakdown...'),
-                    onChanged: () => setState(() {}),
-                  ),
+            padding: Responsive.pagePadding(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BookingTopBar(
+                  title: 'Create Bulk Booking',
+                  breadcrumbLabel: 'Create Bulk Booking',
+                  sending: _sending,
+                  onSendToSupplier: items == null || items.isEmpty
+                      ? null
+                      : _send,
+                ),
+                gap,
+                if (items == null)
+                  BookingLoadState(error: _error, onRetry: _load)
+                else if (items.isEmpty)
+                  const BookingCard(
+                    title: 'Booking Information',
+                    child: Text('No items are waiting to be booked.'),
+                  )
+                else ...[
+                  BookingWorkflowStepperCard(steps: bookingSteps()),
+                  gap,
+                  _informationCard(),
+                  gap,
+                  _breakdownCard(),
                 ],
-              ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
-}
 
-class _BulkBookingInformationCard extends StatelessWidget {
-  final String supplier;
-  final List<String> buyers;
-  final List<String> styles;
-  final List<String> csNumbers;
-  final List<String> usns;
-  final List<String> categories;
-  final List<String> itemNames;
-  final String paymentTerm;
-  final String deliveryLocation;
-  final String partialDelivery;
-  final String deliveryDate;
-  final String transportMode;
-  final ValueChanged<String> onSupplierChanged;
-  final ValueChanged<List<String>> onBuyersChanged;
-  final ValueChanged<List<String>> onStylesChanged;
-  final ValueChanged<List<String>> onCsChanged;
-  final ValueChanged<List<String>> onUsnsChanged;
-  final ValueChanged<List<String>> onCategoriesChanged;
-  final ValueChanged<List<String>> onItemNamesChanged;
-  final VoidCallback onSeeDescriptionList;
-  final ValueChanged<String> onPaymentTermChanged;
-  final ValueChanged<String> onDeliveryLocationChanged;
-  final ValueChanged<String> onPartialDeliveryChanged;
-  final VoidCallback onPickDeliveryDate;
-  final ValueChanged<String> onTransportModeChanged;
-
-  const _BulkBookingInformationCard({
-    required this.supplier,
-    required this.buyers,
-    required this.styles,
-    required this.csNumbers,
-    required this.usns,
-    required this.categories,
-    required this.itemNames,
-    required this.paymentTerm,
-    required this.deliveryLocation,
-    required this.partialDelivery,
-    required this.deliveryDate,
-    required this.transportMode,
-    required this.onSupplierChanged,
-    required this.onBuyersChanged,
-    required this.onStylesChanged,
-    required this.onCsChanged,
-    required this.onUsnsChanged,
-    required this.onCategoriesChanged,
-    required this.onItemNamesChanged,
-    required this.onSeeDescriptionList,
-    required this.onPaymentTermChanged,
-    required this.onDeliveryLocationChanged,
-    required this.onPartialDeliveryChanged,
-    required this.onPickDeliveryDate,
-    required this.onTransportModeChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isMobile ? 12 : 16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
+  Widget _informationCard() {
+    final suppliers = _suppliers;
+    return BookingCard(
+      title: 'Booking Information',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Booking Information',
-            style: AppTextStyles.sectionTitle.copyWith(
-              fontSize: 16,
-              height: 1.2,
-              fontWeight: FontWeight.w500,
-            ),
+          BookingTermsFields(
+            terms: _terms,
+            locations: _locations,
+            onChanged: (terms) => setState(() => _terms = terms),
+            leading: [
+              BookingLabeledDropdown(
+                label: 'Supplier:',
+                value: suppliers[_supplierId] ?? '',
+                placeholder: 'Select supplier',
+                options: suppliers.values.toList()..sort(),
+                onSelected: (label) {
+                  if (_sending) return;
+                  _pickSupplier(
+                    suppliers.entries.firstWhere((e) => e.value == label).key,
+                  );
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cols = BookingFormGrid.columnsForWidth(constraints.maxWidth);
-
-              // 13 cells in one list: first 7 = row 1, next 6 = row 2
-              // (7th slot of row 2 stays empty, exactly like Figma).
-              return BookingFormGrid(
-                columns: cols,
+          if (_supplierId != null) ...[
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) => BookingFormGrid(
+                columns: BookingFormGrid.columnsForWidth(constraints.maxWidth),
                 children: [
-                  // ---- Row 1 ----
-                  BookingLabeledDropdown(
-                    label: 'Supplier:',
-                    value: supplier,
-                    placeholder: 'Select supplier',
-                    options: MockMaterialsBookingDetailData.suppliers,
-                    onSelected: onSupplierChanged,
-                  ),
-                  MultiSelectPopoverDropdown(
-                    label: 'Buyer:',
-                    iconSize: 22,
-                    placeholder: 'Select a buyer',
-                    options: MockMaterialsBookingDetailData.buyers,
-                    selectedValues: buyers,
-                    onApply: onBuyersChanged,
-                  ),
-                  MultiSelectPopoverDropdown(
-                    label: 'Style No:',
-                    iconSize: 22,
-                    placeholder: 'Select styles',
-                    options: MockMaterialsBookingDetailData.styles,
-                    selectedValues: styles,
-                    onApply: onStylesChanged,
-                  ),
-                  MultiSelectPopoverDropdown(
-                    label: 'CS Number:',
-                    iconSize: 22,
-                    placeholder: 'Select CS number',
-                    options: MockMaterialsBookingDetailData.csNumbers,
-                    selectedValues: csNumbers,
-                    onApply: onCsChanged,
-                  ),
-                  MultiSelectPopoverDropdown(
-                    label: 'USN:',
-                    iconSize: 22,
-                    placeholder: 'Select USN',
-                    options: MockMaterialsBookingDetailData.usns,
-                    selectedValues: usns,
-                    onApply: onUsnsChanged,
-                  ),
-                  MultiSelectPopoverDropdown(
-                    label: 'Category:',
-                    iconSize: 22,
-                    placeholder: 'Select Category',
-                    options: MockMaterialsBookingDetailData.categories,
-                    selectedValues: categories,
-                    onApply: onCategoriesChanged,
-                  ),
-                  MultiSelectPopoverDropdown(
-                    label: 'Item Name:',
-                    iconSize: 22,
-                    placeholder: 'Select Item Name',
-                    options: MockMaterialsBookingDetailData.itemNames,
-                    selectedValues: itemNames,
-                    onApply: onItemNamesChanged,
-                  ),
-
-                  // ---- Row 2 ----
-                  _DescriptionListCell(onPressed: onSeeDescriptionList),
-                  BookingLabeledDropdown(
-                    label: 'Payment Term:',
-                    value: paymentTerm,
-                    placeholder: 'Select payment term',
-                    options: MockMaterialsBookingDetailData.paymentTerms,
-                    onSelected: onPaymentTermChanged,
-                  ),
-                  BookingLabeledDropdown(
-                    label: 'Delivery Location:',
-                    value: deliveryLocation,
-                    placeholder: 'Select location',
-                    options: MockMaterialsBookingDetailData.deliveryLocations,
-                    onSelected: onDeliveryLocationChanged,
-                  ),
-                  BookingLabeledDropdown(
-                    label: 'Partial Delivery:',
-                    value: partialDelivery,
-                    placeholder: 'Select option',
-                    options: MockMaterialsBookingDetailData.partialDeliveries,
-                    onSelected: onPartialDeliveryChanged,
-                  ),
-                  BookingLabeledDateField(
-                    label: 'Delivery date:',
-                    value: deliveryDate,
-                    onTap: onPickDeliveryDate,
-                  ),
-                  BookingLabeledDropdown(
-                    label: 'Transport Mode:',
-                    value: transportMode,
-                    placeholder: 'Select transport mode',
-                    options: MockMaterialsBookingDetailData.transportModes,
-                    onSelected: onTransportModeChanged,
-                  ),
+                  for (final name in _filters.keys)
+                    MultiSelectPopoverDropdown(
+                      label: '$name:',
+                      iconSize: 22,
+                      placeholder: 'All',
+                      options: _options(name),
+                      selectedValues: _picked[name] ?? const [],
+                      onApply: (values) =>
+                          setState(() => _picked = {..._picked, name: values}),
+                    ),
                 ],
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
-}
 
-/// "Item Description:" label + light-blue "See Description List" button.
-/// Same label style, 6px gap and 36px height as the dropdown cells so the
-/// baseline lines up with Payment Term, Delivery Location, etc.
-class _DescriptionListCell extends StatelessWidget {
-  final VoidCallback onPressed;
-  const _DescriptionListCell({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const BookingFieldLabel(label: 'Item Description:'),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 36,
-          child: OutlinedButton(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 36),
-              backgroundColor: const Color(0xFFEFF6FF),
-              foregroundColor: AppColors.primary,
-              side: BorderSide(
-                color: AppColors.primary.withValues(alpha: 0.35),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4),
-              ),
+  Widget _breakdownCard() {
+    final visible = _visible;
+    final allTicked = visible.isNotEmpty && visible.every((l) => l.selected);
+    return BookingCard(
+      title: 'Booking Breakdown',
+      trailing: _supplierId == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${_selected.length} of ${visible.length} selected'),
+                TextButton(
+                  onPressed: _sending || visible.isEmpty
+                      ? null
+                      : () => setState(() {
+                          for (final l in visible) {
+                            l.selected = !allTicked;
+                          }
+                        }),
+                  child: Text(allTicked ? 'Clear all' : 'Select all'),
+                ),
+              ],
             ),
-            child: Text(
-              'See Description List',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.tableData.copyWith(
-                fontSize: 13,
-                color: AppColors.primary,
-                fontWeight: FontWeight.w500,
-              ),
+      child: _supplierId == null
+          ? const Text('Select a supplier to see the items to book.')
+          : BookingBreakdownTable(
+              isBulk: true,
+              lines: visible,
+              enabled: !_sending,
+              onChanged: () => setState(() {}),
             ),
-          ),
-        ),
-      ],
     );
   }
 }

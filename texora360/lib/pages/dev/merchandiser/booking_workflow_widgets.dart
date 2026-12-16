@@ -1,7 +1,8 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../data/mock_materials_booking_detail.dart';
+import '../../../model/materials_booking/materials_booking_model.dart';
+import '../../../services/fetchapi.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../utility/responsive.dart';
@@ -27,19 +28,35 @@ const List<String> _bookingMonths = [
   'Dec',
 ];
 
-String formatBookingNumber(int value) => value.toString().replaceAllMapped(
-  RegExp(r'\B(?=(\d{3})+(?!\d))'),
-  (_) => ',',
-);
-
-String formatBookingDecimal(double value, int decimals) {
-  final fixed = value.toStringAsFixed(decimals);
-  final parts = fixed.split('.');
+/// [value] with thousands separators and up to [decimals] decimals, without
+/// trailing zeros ("1,250.5").
+String formatBookingQty(double value, {int decimals = 2}) {
+  final parts = value.toStringAsFixed(decimals).split('.');
   final whole = parts[0].replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (_) => ',',
   );
-  return parts.length > 1 ? '$whole.${parts[1]}' : whole;
+  final fraction = parts.length > 1
+      ? parts[1].replaceFirst(RegExp(r'0+$'), '')
+      : '';
+  return fraction.isEmpty ? whole : '$whole.$fraction';
+}
+
+/// [value] in [currency] ("$ 1,250.5"; the code for anything but USD).
+String formatBookingMoney(double value, String currency, {int decimals = 2}) {
+  final sign = currency.isEmpty || currency == 'USD' ? r'$' : currency;
+  return '$sign ${formatBookingQty(value, decimals: decimals)}';
+}
+
+/// What to tell the user when a booking call failed.
+String bookingErrorText(Object error) => error is BuyerApiException
+    ? error.message
+    : 'Could not reach the server. Please try again.';
+
+/// A backend2 date or timestamp as the pages show it, '' when not given.
+String formatBookingApiDate(String raw) {
+  final d = DateTime.tryParse(raw);
+  return d == null ? '' : formatBookingDate(d.toLocal());
 }
 
 String formatBookingDate(DateTime d) =>
@@ -50,20 +67,18 @@ class BookingTopBar extends StatelessWidget {
   final String title;
   final String? statusBadge;
   final String breadcrumbLabel;
-  final bool showDraftActions;
-  final VoidCallback onGeneratePdf;
-  final VoidCallback? onSaveDraft;
+
+  /// Null hides the Send button (nothing left to book).
   final VoidCallback? onSendToSupplier;
+  final bool sending;
 
   const BookingTopBar({
     super.key,
     required this.title,
     this.statusBadge,
     this.breadcrumbLabel = 'Create Booking',
-    this.showDraftActions = true,
-    required this.onGeneratePdf,
-    this.onSaveDraft,
     this.onSendToSupplier,
+    this.sending = false,
   });
 
   static const Color _badgeTeal = Color(0xFF0F9D8A);
@@ -120,25 +135,9 @@ class BookingTopBar extends StatelessWidget {
       spacing: isMobile ? 8 : 10,
       runSpacing: 8,
       children: [
-        _LightActionButton(
-          label: 'Generate Booking PDF',
-          icon: Icons.vertical_align_bottom_rounded,
-          height: btnHeight,
-          fontSize: btnFontSize,
-          borderRadius: radius,
-          onPressed: onGeneratePdf,
-        ),
-        if (showDraftActions) ...[
-          _LightActionButton(
-            label: 'Save Draft',
-            icon: Icons.save_outlined,
-            height: btnHeight,
-            fontSize: btnFontSize,
-            borderRadius: radius,
-            onPressed: onSaveDraft ?? () {},
-          ),
+        if (onSendToSupplier != null)
           PrimaryButton(
-            label: 'Send to supplier',
+            label: sending ? 'Sending...' : 'Send to supplier',
             icon: Icons.send_outlined,
             iconLeading: true,
             backgroundColor: AppColors.textPrimary,
@@ -149,9 +148,8 @@ class BookingTopBar extends StatelessWidget {
             fontWeight: FontWeight.w500,
             iconSize: 14,
             expandForText: true,
-            onPressed: onSendToSupplier ?? () {},
+            onPressed: sending ? null : onSendToSupplier,
           ),
-        ],
         NotificationIconButton(onTap: () {}),
         ChatIconButton(onTap: () {}),
       ],
@@ -179,49 +177,37 @@ class BookingTopBar extends StatelessWidget {
   }
 }
 
-class _LightActionButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final double height;
-  final double fontSize;
-  final double borderRadius;
-  final VoidCallback onPressed;
+class BookingWorkflowStep {
+  final String title;
+  final String actorName;
+  final String timestamp;
+  final bool isDone;
 
-  const _LightActionButton({
-    required this.label,
-    required this.icon,
-    required this.height,
-    required this.fontSize,
-    required this.borderRadius,
-    required this.onPressed,
+  const BookingWorkflowStep({
+    required this.title,
+    this.actorName = '',
+    this.timestamp = '',
+    this.isDone = false,
   });
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: const Color(0xFFF3F4F6),
-          foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.border),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(borderRadius),
-          ),
-        ),
-        icon: Icon(icon, size: 15, color: AppColors.textPrimary),
-        label: Text(
-          label,
-          style: AppTextStyles.tableData.copyWith(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
+/// The booking's stages. [item]'s latest booking marks "Submitted to
+/// Supplier"; the PI stages are tracked on the PI Management page.
+List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
+  final last = item == null || item.bookings.isEmpty
+      ? null
+      : item.bookings.last;
+  return [
+    const BookingWorkflowStep(title: 'Draft', isDone: true),
+    BookingWorkflowStep(
+      title: 'Submitted to Supplier',
+      actorName: last?.createdByName ?? '',
+      timestamp: last == null ? '' : formatBookingApiDate(last.createdAt),
+      isDone: last != null,
+    ),
+    const BookingWorkflowStep(title: 'PI Received'),
+    const BookingWorkflowStep(title: 'PI Submit'),
+  ];
 }
 
 class BookingWorkflowStepperCard extends StatelessWidget {
@@ -285,7 +271,7 @@ class BookingWorkflowStepperCard extends StatelessWidget {
                         Expanded(
                           child: Container(
                             height: 2,
-                            color: (steps[i].isActive || steps[i].isCompleted)
+                            color: steps[i].isDone
                                 ? _activeTeal
                                 : AppColors.border,
                           ),
@@ -294,7 +280,7 @@ class BookingWorkflowStepperCard extends StatelessWidget {
                           width: 34,
                           height: 34,
                           decoration: BoxDecoration(
-                            color: (steps[i].isActive || steps[i].isCompleted)
+                            color: steps[i].isDone
                                 ? _activeTeal
                                 : _inactiveBg,
                             shape: BoxShape.circle,
@@ -302,7 +288,7 @@ class BookingWorkflowStepperCard extends StatelessWidget {
                           child: Icon(
                             _iconForIndex(i),
                             size: 17,
-                            color: (steps[i].isActive || steps[i].isCompleted)
+                            color: steps[i].isDone
                                 ? Colors.white
                                 : AppColors.textSecondary,
                           ),
@@ -446,7 +432,7 @@ const Color _kFieldBg = Color(0xFFF3F4F6);
 class BookingFieldLabel extends StatelessWidget {
   final String label;
   final String? suffix;
-  const BookingFieldLabel({required this.label, this.suffix});
+  const BookingFieldLabel({super.key, required this.label, this.suffix});
 
   @override
   Widget build(BuildContext context) {
@@ -593,437 +579,437 @@ class BookingLabeledDateField extends StatelessWidget {
 
 
 const Color _kBorder = Color(0x1A000000);
-const Color _kHeaderBg = Color(0xFFF9FAFB);
 const Color _kTotalBg = Color(0xFFEAEAEA);
-const Color _kCardShadow = Color(0x14000000);
-const Color _kDeleteRed = Color(0xFFDC2626);
 const double _kRowHeight = 44;
 
-/// One column: [width] is the Figma width. It is also used as the flex value,
-/// so the table scales proportionally when the card is wider than the minimum.
-class _Col {
-  final String id;
-  final int width;
-  const _Col(this.id, this.width);
-}
+Color bookingStatusColor(String status) => switch (status) {
+  MaterialsBookingStatus.waitingForBooking => const Color(0xFFD97706),
+  MaterialsBookingStatus.waitingSupplier => const Color(0xFF6B7280),
+  MaterialsBookingStatus.supplierRejected => const Color(0xFFDC2626),
+  _ => const Color(0xFF0F766E),
+};
 
-/// Single source of truth for the columns. Used by the table, the total row and
-/// the minimum width. Bulk gets 4 extra leading columns so no data is lost.
-List<_Col> _breakdownSpec({required bool isBulk}) => [
-  const _Col('sl', 48),
-  if (isBulk) ...const [
-    _Col('style', 120),
-    _Col('cs', 120),
-    _Col('usn', 120),
-    _Col('item', 120),
-  ],
-  const _Col('po', 130),
-  const _Col('color', 100),
-  const _Col('size', 80),
-  const _Col('order', 110),
-  const _Col('consumption', 134),
-  const _Col('wastage', 120),
-  const _Col('required', 132),
-  const _Col('booking', 136),
-  const _Col('balance', 130),
-  const _Col('unit', 110),
-  const _Col('value', 104),
-  const _Col('date', 142),
-  const _Col('action', 80),
-];
+/// A status with its dot, and its date underneath.
+class BookingStatusCell extends StatelessWidget {
+  final String status;
+  final String date;
 
-class BookingBreakdownSection extends StatefulWidget {
-  final bool isBulk;
-  final List<BookingBreakdownRow> rows;
-  final VoidCallback onAddRow;
-  final ValueChanged<int> onDuplicateRow;
-  final ValueChanged<int> onDeleteRow;
-  final VoidCallback onExport;
-  final VoidCallback onChanged;
-
-  const BookingBreakdownSection({
-    super.key,
-    required this.isBulk,
-    required this.rows,
-    required this.onAddRow,
-    required this.onDuplicateRow,
-    required this.onDeleteRow,
-    required this.onExport,
-    required this.onChanged,
-  });
-
-  @override
-  State<BookingBreakdownSection> createState() =>
-      _BookingBreakdownSectionState();
-}
-
-class _BookingBreakdownSectionState extends State<BookingBreakdownSection> {
-  final ScrollController _hScrollController = ScrollController();
-
-  @override
-  void dispose() {
-    _hScrollController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickRowDate(BookingBreakdownRow row) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2024),
-      lastDate: DateTime(2030),
-    );
-    if (picked != null) {
-      row.deliveryDate = formatBookingDate(picked);
-      widget.onChanged();
-    }
-  }
-
-  Widget _inlineDropdown({
-    required String value,
-    required String placeholder,
-    required List<String> options,
-    required ValueChanged<String> onSelected,
-  }) {
-    final isEmpty = value.trim().isEmpty;
-    return FilterDropdownWidget(
-      label: isEmpty ? placeholder : value,
-      options: options,
-      width: double.infinity,
-      height: 30,
-      padding: EdgeInsets.zero,
-      backgroundColor: Colors.transparent,
-      borderColor: Colors.transparent,
-      borderRadius: 4,
-      labelStyle: AppTextStyles.tableData.copyWith(
-        fontSize: 12,
-        color: isEmpty ? AppColors.textSecondary : AppColors.textPrimary,
-        fontWeight: FontWeight.w400,
-      ),
-      onSelected: onSelected,
-    );
-  }
-
-  List<UniversalListColumn<BookingBreakdownRow>> _columns(
-    BuildContext context,
-    List<_Col> spec,
-  ) {
-    final cellStyle = Responsive.tableRowText(context, AppTextStyles.tableData);
-    final f = {for (final c in spec) c.id: c.width};
-
-    Widget plainText(String text) => Text(
-      text,
-      style: cellStyle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-
-    UniversalListColumn<BookingBreakdownRow> dropdownCol({
-      required String id,
-      required String label,
-      required String placeholder,
-      required List<String> options,
-      required String Function(BookingBreakdownRow r) get,
-      required void Function(BookingBreakdownRow r, String v) set,
-    }) {
-      return UniversalListColumn<BookingBreakdownRow>(
-        label: label,
-        flex: f[id]!,
-        hasFilter: true,
-        valueOf: get,
-        cellBuilder: (context, row) => _inlineDropdown(
-          value: get(row),
-          placeholder: placeholder,
-          options: options,
-          onSelected: (v) {
-            set(row, v);
-            widget.onChanged();
-          },
-        ),
-      );
-    }
-
-    UniversalListColumn<BookingBreakdownRow> textCol({
-      required String id,
-      required String label,
-      required String Function(BookingBreakdownRow r) valueOf,
-      required String Function(BookingBreakdownRow r) display,
-    }) {
-      return UniversalListColumn<BookingBreakdownRow>(
-        label: label,
-        flex: f[id]!,
-        hasFilter: true,
-        valueOf: valueOf,
-        cellBuilder: (context, row) => plainText(display(row)),
-      );
-    }
-
-    String wastage(BookingBreakdownRow r) =>
-        r.wastagePercent == r.wastagePercent.roundToDouble()
-        ? r.wastagePercent.round().toString()
-        : r.wastagePercent.toString();
-
-    return [
-      UniversalListColumn<BookingBreakdownRow>.serial(
-        flex: f['sl']!,
-        cell: (context, text) => Center(child: plainText(text)),
-      ),
-      if (widget.isBulk) ...[
-        dropdownCol(
-          id: 'style',
-          label: 'Style',
-          placeholder: 'Select Style',
-          options: MockMaterialsBookingDetailData.styles,
-          get: (r) => r.style,
-          set: (r, v) => r.style = v,
-        ),
-        dropdownCol(
-          id: 'cs',
-          label: 'CS Number',
-          placeholder: 'Select CS Number',
-          options: MockMaterialsBookingDetailData.csNumbers,
-          get: (r) => r.csNumber,
-          set: (r, v) => r.csNumber = v,
-        ),
-        dropdownCol(
-          id: 'usn',
-          label: 'USN Number',
-          placeholder: 'Select USN Number',
-          options: MockMaterialsBookingDetailData.usns,
-          get: (r) => r.usnNumber,
-          set: (r, v) => r.usnNumber = v,
-        ),
-        dropdownCol(
-          id: 'item',
-          label: 'Item Name',
-          placeholder: 'Select Item Name',
-          options: MockMaterialsBookingDetailData.itemNames,
-          get: (r) => r.itemName,
-          set: (r, v) => r.itemName = v,
-        ),
-      ],
-      dropdownCol(
-        id: 'po',
-        label: 'PO No.',
-        placeholder: 'Select PO no.',
-        options: MockMaterialsBookingDetailData.poNumbers,
-        get: (r) => r.poNo,
-        set: (r, v) => r.poNo = v,
-      ),
-      dropdownCol(
-        id: 'color',
-        label: 'Color',
-        placeholder: 'All',
-        options: MockMaterialsBookingDetailData.colors,
-        get: (r) => r.color,
-        set: (r, v) => r.color = v,
-      ),
-      dropdownCol(
-        id: 'size',
-        label: 'Size',
-        placeholder: 'All',
-        options: MockMaterialsBookingDetailData.sizes,
-        get: (r) => r.size,
-        set: (r, v) => r.size = v,
-      ),
-      textCol(
-        id: 'order',
-        label: 'Order Qty',
-        valueOf: (r) => r.orderQty.toString(),
-        display: (r) => '${formatBookingNumber(r.orderQty)} ${r.unit}',
-      ),
-      textCol(
-        id: 'consumption',
-        label: 'Consumption',
-        valueOf: (r) =>
-            r.consumption == 0 ? '0' : r.consumption.toStringAsFixed(4),
-        display: (r) => r.consumption == 0
-            ? '0 ${r.unit}'
-            : '${formatBookingDecimal(r.consumption, 4)} ${r.unit}',
-      ),
-      textCol(
-        id: 'wastage',
-        label: 'Wastage %',
-        valueOf: wastage,
-        display: (r) => '${wastage(r)} %',
-      ),
-      textCol(
-        id: 'required',
-        label: 'Required Qty',
-        valueOf: (r) => r.requiredQty.toString(),
-        display: (r) => '${formatBookingNumber(r.requiredQty)} ${r.unit}',
-      ),
-      UniversalListColumn<BookingBreakdownRow>(
-        label: 'Booking Qty',
-        flex: f['booking']!,
-        hasFilter: true,
-        valueOf: (r) => r.bookingQty.toString(),
-        cellBuilder: (context, row) => _BookingQtyBox(
-          row: row,
-          style: cellStyle,
-          onChanged: widget.onChanged,
-        ),
-      ),
-      textCol(
-        id: 'balance',
-        label: 'Balance QTY',
-        valueOf: (r) => r.balanceQty.toString(),
-        display: (r) => '${formatBookingNumber(r.balanceQty)} ${r.unit}',
-      ),
-      textCol(
-        id: 'unit',
-        label: 'Unit Price',
-        valueOf: (r) => r.unitPrice == 0 ? '0' : r.unitPrice.toStringAsFixed(5),
-        display: (r) =>
-            r.unitPrice == 0 ? r'$ 0' : '\$ ${r.unitPrice.toStringAsFixed(5)}',
-      ),
-      textCol(
-        id: 'value',
-        label: 'Total Value',
-        valueOf: (r) =>
-            r.totalValue == 0 ? '0' : r.totalValue.toStringAsFixed(4),
-        display: (r) => r.totalValue == 0
-            ? r'$ 0'
-            : '\$ ${formatBookingDecimal(r.totalValue, 4)}',
-      ),
-      UniversalListColumn<BookingBreakdownRow>(
-        label: 'Delivery Date',
-        flex: f['date']!,
-        hasFilter: true,
-        valueOf: (r) => r.deliveryDate,
-        cellBuilder: (context, row) => _DeliveryDateBox(
-          value: row.deliveryDate,
-          style: cellStyle,
-          onTap: () => _pickRowDate(row),
-        ),
-      ),
-      UniversalListColumn<BookingBreakdownRow>(
-        label: 'Action',
-        flex: f['action']!,
-        hasFilter: false,
-        valueOf: (_) => '',
-        cellBuilder: (context, row) {
-          final index = widget.rows.indexOf(row);
-          return _RowActions(
-            onDuplicate: () => widget.onDuplicateRow(index),
-            onDelete: () => widget.onDeleteRow(index),
-          );
-        },
-      ),
-    ];
-  }
-
+  const BookingStatusCell({super.key, required this.status, this.date = ''});
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
-    final spec = _breakdownSpec(isBulk: widget.isBulk);
-    final minTableWidth = spec.fold<int>(0, (s, c) => s + c.width).toDouble();
-
-    final rows = widget.rows;
-    final totalOrderQty = rows.fold<int>(0, (s, r) => s + r.orderQty);
-    final totalRequiredQty = rows.fold<int>(0, (s, r) => s + r.requiredQty);
-    final totalBookingQty = rows.fold<int>(0, (s, r) => s + r.bookingQty);
-    final totalBalanceQty = rows.fold<int>(0, (s, r) => s + r.balanceQty);
-    final totalValue = rows.fold<double>(0, (s, r) => s + r.totalValue);
-
-    return Container(
-      padding: EdgeInsets.all(isMobile ? 12 : 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(color: _kCardShadow, offset: Offset(0, 1), blurRadius: 4),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Booking Breakdown',
-                    style: AppTextStyles.sectionTitle.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: widget.onAddRow,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        size: 16,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
+    final style = Responsive.tableRowText(context, AppTextStyles.tableData);
+    final color = bookingStatusColor(status);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                status,
+                style: style.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w500,
+                  height: 1.15,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              _ExportButton(onPressed: widget.onExport),
-            ],
+            ),
+          ],
+        ),
+        if (date.isNotEmpty)
+          Text(
+            date,
+            style: style.copyWith(
+              fontSize: (style.fontSize ?? 12) - 1,
+              color: AppColors.textSecondary,
+              height: 1.15,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: _kHeaderBg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _kBorder),
+      ],
+    );
+  }
+}
+
+/// The white card every booking section sits in.
+class BookingCard extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+  final Widget child;
+
+  const BookingCard({
+    super.key,
+    required this.title,
+    this.trailing,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: EdgeInsets.all(Responsive.isMobile(context) ? 12 : 16),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            Text(
+              title,
+              style: AppTextStyles.sectionTitle.copyWith(
+                fontSize: 16,
+                height: 1.2,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final tableWidth = constraints.maxWidth > minTableWidth
-                    ? constraints.maxWidth
-                    : minTableWidth;
-                return Scrollbar(
-                  controller: _hScrollController,
-                  thumbVisibility: true,
-                  child: SingleChildScrollView(
-                    controller: _hScrollController,
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: tableWidth,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          UniversalTableWidget<BookingBreakdownRow>(
-                            pageKey: widget.isBulk
-                                ? 'bulk_booking_breakdown'
-                                : 'create_booking_breakdown',
-                            rows: rows,
-                            allRows: rows,
-                            rowHeight: _kRowHeight,
-                            headerHeight: _kRowHeight,
-                            columns: _columns(context, spec),
-                          ),
-                          _BreakdownTotalRow(
-                            spec: spec,
-                            totalOrderQty: totalOrderQty,
-                            totalRequiredQty: totalRequiredQty,
-                            totalBookingQty: totalBookingQty,
-                            totalBalanceQty: totalBalanceQty,
-                            totalValue: totalValue,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+            ?trailing,
+          ],
+        ),
+        const SizedBox(height: 16),
+        child,
+      ],
+    ),
+  );
+}
+
+/// Payment term, delivery and transport fields, shared by the single and
+/// the bulk booking page.
+class BookingTermsFields extends StatelessWidget {
+  final MaterialsBookingTerms terms;
+  final List<String> locations;
+  final ValueChanged<MaterialsBookingTerms> onChanged;
+
+  /// Cells placed before these, in the same grid (the supplier dropdown).
+  final List<Widget> leading;
+
+  const BookingTermsFields({
+    super.key,
+    required this.terms,
+    required this.locations,
+    required this.onChanged,
+    this.leading = const [],
+  });
+
+  Future<void> _pickDate(BuildContext context) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: terms.deliveryDate ?? today,
+      firstDate: today,
+      lastDate: DateTime(today.year + 5),
+    );
+    if (picked != null && context.mounted) {
+      onChanged(terms.copyWith(deliveryDate: picked));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => BookingFormGrid(
+      columns: BookingFormGrid.columnsForWidth(constraints.maxWidth),
+      children: [
+        ...leading,
+        BookingLabeledDropdown(
+          label: 'Payment Term:',
+          value: terms.paymentTerm,
+          placeholder: 'Select payment term',
+          options: MaterialsBookingTerms.paymentTerms,
+          onSelected: (v) => onChanged(terms.copyWith(paymentTerm: v)),
+        ),
+        BookingLabeledDropdown(
+          label: 'Delivery Location:',
+          value: terms.deliveryLocation,
+          placeholder: 'Select location',
+          options: locations,
+          onSelected: (v) => onChanged(terms.copyWith(deliveryLocation: v)),
+        ),
+        BookingLabeledDropdown(
+          label: 'Partial Delivery:',
+          value: terms.partialDelivery,
+          placeholder: 'Select option',
+          options: MaterialsBookingTerms.partialDeliveries,
+          onSelected: (v) => onChanged(terms.copyWith(partialDelivery: v)),
+        ),
+        BookingLabeledDateField(
+          label: 'Delivery date:',
+          value: terms.deliveryDate == null
+              ? ''
+              : formatBookingDate(terms.deliveryDate!),
+          onTap: () => _pickDate(context),
+        ),
+        BookingLabeledDropdown(
+          label: 'Transport Mode:',
+          value: terms.transportMode,
+          placeholder: 'Select transport mode',
+          options: MaterialsBookingTerms.transportModes,
+          onSelected: (v) => onChanged(terms.copyWith(transportMode: v)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The company short names deliveries go to. A booking can be made without
+/// one, so a failed load only leaves the dropdown empty.
+Future<List<String>> fetchBookingLocations(FetchApi api) async {
+  try {
+    final names = {
+      for (final f in await api.fetchFactories())
+        f.shortName.trim().isEmpty ? f.fullName.trim() : f.shortName.trim(),
+    }..remove('');
+    return names.toList()..sort();
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// One line being booked: how much of [item] goes to [supplier].
+class BookingLine {
+  final MaterialsBookingItem item;
+  final MaterialsBookingSupplier supplier;
+  double qty;
+
+  /// Bulk booking: only ticked lines are sent.
+  bool selected = false;
+
+  BookingLine({required this.item, required this.supplier})
+    : qty = item.suggestedQty(supplier);
+
+  double get balanceAfter {
+    final left = item.balanceQty - qty;
+    return left.abs() < 1e-4 ? 0 : left;
+  }
+
+  double get value => qty * supplier.approvedPrice;
+
+  /// Why this line can't be sent, or null.
+  String? get problem {
+    if (qty <= 0) return 'Booking Qty must be more than 0';
+    if (qty > item.balanceQty + 1e-6) {
+      return 'Booking Qty is more than the balance '
+          '(${formatBookingQty(item.balanceQty, decimals: 4)} ${item.unit})';
+    }
+    return null;
+  }
+}
+
+/// Asks before booking: a booking can't be cancelled or edited afterwards.
+Future<bool> confirmBooking(
+  BuildContext context, {
+  required String supplier,
+  required List<BookingLine> lines,
+}) async {
+  final currencies = {for (final l in lines) l.item.currency};
+  final value = lines.fold<double>(0, (s, l) => s + l.value);
+  final total = currencies.length == 1
+      ? ', total ${formatBookingMoney(value, currencies.first)}'
+      : '';
+  final what = lines.length == 1
+      ? '${formatBookingQty(lines.first.qty, decimals: 4)} '
+            '${lines.first.item.unit} of ${lines.first.item.itemName}'
+      : '${lines.length} items';
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirm booking'),
+          content: Text(
+            'Book $what with $supplier$total? '
+            'A booking cannot be changed afterwards.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
             ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Book'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
+/// Scrolls [child] sideways when the card is narrower than [minWidth].
+class _WideTable extends StatefulWidget {
+  final double minWidth;
+  final Widget child;
+
+  const _WideTable({required this.minWidth, required this.child});
+
+  @override
+  State<_WideTable> createState() => _WideTableState();
+}
+
+class _WideTableState extends State<_WideTable> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: _kBorder),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: LayoutBuilder(
+      builder: (context, constraints) => Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: constraints.maxWidth > widget.minWidth
+                ? constraints.maxWidth
+                : widget.minWidth,
+            child: widget.child,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The lines being booked, with an editable Booking Qty. Bulk adds a tick
+/// box and the columns that tell one line from another.
+class BookingBreakdownTable extends StatelessWidget {
+  final bool isBulk;
+  final List<BookingLine> lines;
+  final VoidCallback onChanged;
+  final bool enabled;
+
+  const BookingBreakdownTable({
+    super.key,
+    required this.isBulk,
+    required this.lines,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Responsive.tableRowText(context, AppTextStyles.tableData);
+
+    UniversalListColumn<BookingLine> text(
+      String label,
+      int flex,
+      String Function(BookingLine l) value,
+    ) => UniversalListColumn<BookingLine>(
+      label: label,
+      flex: flex,
+      valueOf: value,
+      cellBuilder: (context, line) => Text(
+        value(line),
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+
+    String qty(double v, BookingLine l) =>
+        '${formatBookingQty(v)} ${l.item.unit}'.trim();
+
+    return _WideTable(
+      minWidth: isBulk ? 1640 : 1080,
+      child: UniversalTableWidget<BookingLine>(
+        pageKey: isBulk ? 'bulk_booking_breakdown' : 'create_booking_breakdown',
+        rows: lines,
+        rowHeight: _kRowHeight,
+        headerHeight: _kRowHeight,
+        emptyText: 'No items to book',
+        columns: [
+          UniversalListColumn<BookingLine>.serial(flex: 48),
+          if (isBulk) ...[
+            UniversalListColumn<BookingLine>(
+              label: 'Book',
+              flex: 60,
+              valueOf: (l) => l.selected ? 'Yes' : 'No',
+              cellBuilder: (context, line) => Checkbox(
+                key: ValueKey('book-${line.item.itemId}'),
+                value: line.selected,
+                onChanged: enabled
+                    ? (v) {
+                        line.selected = v ?? false;
+                        onChanged();
+                      }
+                    : null,
+              ),
+            ),
+            text('Buyer', 120, (l) => l.item.buyer),
+            text('Style', 110, (l) => l.item.style),
+            text('CS Number', 110, (l) => l.item.csNumber),
+            text('USN Number', 120, (l) => l.item.usn),
+            text('Item Name', 160, (l) => l.item.itemName),
+          ],
+          text('Order Qty', 100, (l) => formatBookingQty(l.item.orderQty)),
+          text(
+            'Consumption',
+            110,
+            (l) => formatBookingQty(l.item.cadConsumption, decimals: 4),
+          ),
+          text(
+            'Wastage %',
+            100,
+            (l) => '${formatBookingQty(l.item.cadWastage)} %',
+          ),
+          text('Required Qty', 120, (l) => qty(l.item.requiredQty, l)),
+          text('Booked Qty', 110, (l) => qty(l.item.bookingQty, l)),
+          UniversalListColumn<BookingLine>(
+            label: 'Booking Qty',
+            flex: 150,
+            valueOf: (l) => '${l.qty}',
+            cellBuilder: (context, line) => _BookingQtyBox(
+              key: ValueKey(
+                'qty-${line.item.itemId}-${line.supplier.supplierId}',
+              ),
+              line: line,
+              enabled: enabled,
+              style: style,
+              onChanged: onChanged,
+            ),
+          ),
+          text('Balance Qty', 110, (l) => qty(l.balanceAfter, l)),
+          text(
+            'Unit Price',
+            100,
+            (l) => formatBookingMoney(
+              l.supplier.approvedPrice,
+              l.item.currency,
+              decimals: 4,
+            ),
+          ),
+          text(
+            'Total Value',
+            120,
+            (l) => formatBookingMoney(l.value, l.item.currency),
           ),
         ],
       ),
@@ -1032,12 +1018,15 @@ class _BookingBreakdownSectionState extends State<BookingBreakdownSection> {
 }
 
 class _BookingQtyBox extends StatefulWidget {
-  final BookingBreakdownRow row;
+  final BookingLine line;
+  final bool enabled;
   final TextStyle style;
   final VoidCallback onChanged;
 
   const _BookingQtyBox({
-    required this.row,
+    super.key,
+    required this.line,
+    required this.enabled,
     required this.style,
     required this.onChanged,
   });
@@ -1047,319 +1036,218 @@ class _BookingQtyBox extends StatefulWidget {
 }
 
 class _BookingQtyBoxState extends State<_BookingQtyBox> {
-  late final TextEditingController _controller;
-  final FocusNode _focus = FocusNode();
+  late final _controller = TextEditingController(text: _text(widget.line.qty));
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(
-      text: formatBookingNumber(widget.row.bookingQty),
-    );
-    _focus.addListener(() => setState(() {}));
-  }
+  static String _text(double v) =>
+      formatBookingQty(v, decimals: 4).replaceAll(',', '');
 
   @override
   void didUpdateWidget(covariant _BookingQtyBox oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A different row object landed in this slot (duplicate/delete): resync.
-    if (!identical(oldWidget.row, widget.row)) {
-      _controller.text = formatBookingNumber(widget.row.bookingQty);
+    // Another line landed in this slot (a new balance, a filter): resync.
+    if (!identical(oldWidget.line, widget.line)) {
+      _controller.text = _text(widget.line.qty);
     }
   }
 
   @override
   void dispose() {
     _controller.dispose();
-    _focus.dispose();
     super.dispose();
   }
 
-  static const double _textDy = 0;
-
   @override
   Widget build(BuildContext context) {
-    // Inter / 500 / 12px / line-height 120%
-    final qtyStyle = widget.style.copyWith(
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-      height: 1.2,
+    final problem = widget.line.problem;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(4),
+      borderSide: BorderSide(
+        color: problem == null ? AppColors.border : const Color(0xFFDC2626),
+      ),
     );
-
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 80,
-            height: 26,
-            // Horizontal only. No `alignment` here: the TextField must receive
-            // the full inner height so `expands` can fill it.
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(
-                color: _focus.hasFocus ? AppColors.primary : AppColors.border,
-              ),
-            ),
-            child: Transform.translate(
-              offset: const Offset(0, _textDy),
+    return Row(
+      children: [
+        Expanded(
+          child: Tooltip(
+            message: problem ?? '',
+            child: SizedBox(
+              height: 30,
               child: TextField(
                 controller: _controller,
-                focusNode: _focus,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.done,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textAlign: TextAlign.center,
-                textAlignVertical: TextAlignVertical.center,
-                expands: true, // fill the whole box height ...
-                maxLines: null, // ... required together with expands
-                minLines: null,
-                style: qtyStyle,
-                cursorHeight: 14,
-                decoration: const InputDecoration(
-                  isCollapsed: true,
-                  isDense: true,
-                  filled: false,
-                  contentPadding: EdgeInsets.zero,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
+                enabled: widget.enabled,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                onChanged: (val) {
-                  widget.row.bookingQty =
-                      int.tryParse(val.replaceAll(',', '')) ?? 0;
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(
+                    RegExp(r'^\d*\.?\d{0,4}'),
+                  ),
+                ],
+                style: widget.style.copyWith(fontWeight: FontWeight.w500),
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  border: border,
+                  enabledBorder: border,
+                ),
+                onChanged: (v) {
+                  widget.line.qty = double.tryParse(v) ?? 0;
                   widget.onChanged();
                 },
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              widget.row.unit,
-              style: widget.style,
-              maxLines: 1,
-              overflow: TextOverflow.clip,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DeliveryDateBox extends StatelessWidget {
-  final String value;
-  final TextStyle style;
-  final VoidCallback onTap;
-
-  const _DeliveryDateBox({
-    required this.value,
-    required this.style,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isEmpty = value.isEmpty;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: Container(
-          width: 110,
-          height: 26,
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  isEmpty ? 'dd/mm/yy' : value,
-                  style: style.copyWith(
-                    height: 1.0,
-                    color: isEmpty
-                        ? AppColors.textSecondary
-                        : AppColors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.calendar_today_outlined,
-                size: 12,
-                color: AppColors.textPrimary,
-              ),
-            ],
-          ),
         ),
-      ),
-    );
-  }
-}
-
-class _RowActions extends StatelessWidget {
-  final VoidCallback onDuplicate;
-  final VoidCallback onDelete;
-
-  const _RowActions({required this.onDuplicate, required this.onDelete});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        InkWell(
-          onTap: onDuplicate,
-          borderRadius: BorderRadius.circular(4),
-          child: const Icon(
-            Icons.content_copy_outlined,
-            size: 16,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(width: 8),
-        InkWell(
-          onTap: onDelete,
-          borderRadius: BorderRadius.circular(4),
-          child: const Icon(Icons.delete_outline, size: 17, color: _kDeleteRed),
-        ),
+        const SizedBox(width: 6),
+        Text(widget.line.item.unit, style: widget.style, maxLines: 1),
       ],
     );
   }
 }
 
-class _ExportButton extends StatelessWidget {
-  final VoidCallback onPressed;
-  const _ExportButton({required this.onPressed});
+/// Every booking made against [item], with the total of those the supplier
+/// has not rejected.
+class BookingEntriesTable extends StatelessWidget {
+  final MaterialsBookingItem item;
+
+  const BookingEntriesTable({super.key, required this.item});
+
+  static const _flex = [4, 8, 12, 8, 7, 8, 9, 8, 11];
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 33,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(88, 33),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9.5),
-          backgroundColor: const Color(0xFFF3F4F6),
-          foregroundColor: AppColors.textPrimary,
-          side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        icon: const Icon(Icons.vertical_align_bottom_rounded, size: 14),
-        label: Text(
-          'Export',
-          style: AppTextStyles.tableData.copyWith(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
+    final style = Responsive.tableRowText(context, AppTextStyles.tableData);
+    final bold = style.copyWith(fontWeight: FontWeight.w600);
+    final active = item.bookings.where((b) => !b.isRejected);
+    final qty = active.fold<double>(0, (s, b) => s + b.qty);
+    final value = active.fold<double>(0, (s, b) => s + b.value);
+
+    UniversalListColumn<MaterialsBookingEntry> text(
+      String label,
+      int flex,
+      String Function(MaterialsBookingEntry b) valueOf,
+    ) => UniversalListColumn<MaterialsBookingEntry>(
+      label: label,
+      flex: flex,
+      valueOf: valueOf,
+      cellBuilder: (context, b) => Text(
+        valueOf(b).isEmpty ? '-' : valueOf(b),
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+
+    Widget total(int flex, String label) => Expanded(
+      flex: flex,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Text(label, style: bold, maxLines: 1),
+      ),
+    );
+
+    return _WideTable(
+      minWidth: 940,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          UniversalTableWidget<MaterialsBookingEntry>(
+            pageKey: 'materials_booking_entries',
+            rows: item.bookings,
+            rowHeight: _kRowHeight,
+            headerHeight: _kRowHeight,
+            emptyText: 'No bookings yet',
+            columns: [
+              UniversalListColumn<MaterialsBookingEntry>.serial(flex: _flex[0]),
+              text('Booking ID', _flex[1], (b) => b.bookingNo),
+              text('Supplier Name', _flex[2], (b) => b.supplierName),
+              text(
+                'Booking QTY',
+                _flex[3],
+                (b) => '${formatBookingQty(b.qty)} ${b.unit}'.trim(),
+              ),
+              text(
+                'Unit Price',
+                _flex[4],
+                (b) => formatBookingMoney(b.unitPrice, b.currency, decimals: 4),
+              ),
+              text(
+                'Total Value',
+                _flex[5],
+                (b) => formatBookingMoney(b.value, b.currency),
+              ),
+              text(
+                'Delivery Date',
+                _flex[6],
+                (b) => formatBookingApiDate(b.deliveryDate),
+              ),
+              text('Location', _flex[7], (b) => b.deliveryLocation),
+              UniversalListColumn<MaterialsBookingEntry>(
+                label: 'Status',
+                flex: _flex[8],
+                valueOf: (b) => b.statusLabel,
+                cellBuilder: (context, b) =>
+                    BookingStatusCell(status: b.statusLabel),
+              ),
+            ],
           ),
-        ),
+          Container(
+            height: _kRowHeight,
+            color: _kTotalBg,
+            child: Row(
+              children: [
+                total(_flex[0] + _flex[1] + _flex[2], 'Total'),
+                total(_flex[3], '${formatBookingQty(qty)} ${item.unit}'.trim()),
+                total(_flex[4], ''),
+                total(_flex[5], formatBookingMoney(value, item.currency)),
+                total(_flex[6] + _flex[7] + _flex[8], ''),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _BreakdownTotalRow extends StatelessWidget {
-  final List<_Col> spec;
-  final int totalOrderQty;
-  final int totalRequiredQty;
-  final int totalBookingQty;
-  final int totalBalanceQty;
-  final double totalValue;
+/// A page's content while it loads, or why it couldn't with a Retry.
+class BookingLoadState extends StatelessWidget {
+  final Object? error;
+  final VoidCallback onRetry;
 
-  const _BreakdownTotalRow({
-    required this.spec,
-    required this.totalOrderQty,
-    required this.totalRequiredQty,
-    required this.totalBookingQty,
-    required this.totalBalanceQty,
-    required this.totalValue,
-  });
+  const BookingLoadState({super.key, required this.error, required this.onRetry});
 
   @override
-  Widget build(BuildContext context) {
-    final style = Responsive.tableRowText(
-      context,
-      AppTextStyles.tableData,
-    ).copyWith(fontWeight: FontWeight.w600);
-
-    // "Total" label spans every column up to and including PO No.
-    final poIndex = spec.indexWhere((c) => c.id == 'po');
-    final labelFlex = spec
-        .take(poIndex + 1)
-        .fold<int>(0, (s, c) => s + c.width);
-    final rest = spec.skip(poIndex + 1);
-
-    String? valueFor(String id) {
-      switch (id) {
-        case 'order':
-          return '${formatBookingNumber(totalOrderQty)} PCs';
-        case 'required':
-          return '${formatBookingNumber(totalRequiredQty)} PCs';
-        case 'booking':
-          return formatBookingNumber(totalBookingQty);
-        case 'balance':
-          return formatBookingNumber(totalBalanceQty);
-        case 'value':
-          return totalValue == 0
-              ? r'$ 0'
-              : '\$${formatBookingDecimal(totalValue, 4)}';
-        default:
-          return null;
-      }
-    }
-
-    return Container(
-      height: _kRowHeight,
-      decoration: const BoxDecoration(color: _kTotalBg),
-      child: Row(
-        children: [
-          Expanded(
-            flex: labelFlex,
-            child: Container(
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                border: Border(right: BorderSide(color: _kBorder)),
-              ),
-              child: Text('Total', style: style),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(48),
+    child: Center(
+      child: error == null
+          ? const CircularProgressIndicator()
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(bookingErrorText(error!), textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                TextButton(onPressed: onRetry, child: const Text('Retry')),
+              ],
             ),
-          ),
-          for (final c in rest)
-            Expanded(
-              flex: c.width,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: valueFor(c.id) == null
-                      ? const SizedBox.shrink()
-                      : Text(
-                          valueFor(c.id)!,
-                          style: c.id == 'value'
-                              ? style.copyWith(color: AppColors.primary)
-                              : style,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    ),
+  );
+}
+
+/// Supplier id → what the dropdown shows: the name, with the id added when
+/// two suppliers share one.
+Map<int, String> bookingSupplierLabels(Map<int, String> names) {
+  final count = <String, int>{};
+  for (final name in names.values) {
+    count[name] = (count[name] ?? 0) + 1;
   }
+  return {
+    for (final e in names.entries)
+      e.key: count[e.value]! > 1 ? '${e.value} (#${e.key})' : e.value,
+  };
 }

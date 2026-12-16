@@ -25,6 +25,7 @@ import '../model/cost_sheet/material_master_list.dart';
 import '../model/efficiency/efficiency_other.dart';
 import '../model/efficiency/efficiency_req_model.dart';
 import '../model/list_query/list_query.dart';
+import '../model/materials_booking/materials_booking_model.dart';
 import '../model/monthly_capacity/monthly_capacity_configuration_model.dart';
 import '../model/monthly_capacity/monthly_capacity_model.dart';
 import '../model/monthly_capacity/monthly_overview_model.dart';
@@ -1983,6 +1984,63 @@ Future<int> fetchScheduledBidCount() async {
 
   Future<ListPage<SupplierSummary>> fetchSupplierList(ListQuery query) =>
       fetchListPage(supplierListPath, query, SupplierSummary.fromJson);
+
+  /// The Materials Booking page on listquery: GET
+  /// /materials-bookings/items/list (+ /values, /export).
+  static const materialsBookingItemsPath = '/materials-bookings/items/list';
+
+  /// Every bookable line the caller may see (the bulk booking page picks
+  /// from all of them, not from one page).
+  Future<List<MaterialsBookingItem>> fetchAllMaterialsBookingItems() async {
+    final items = <MaterialsBookingItem>[];
+    for (var page = 1; ; page++) {
+      final result = await fetchListPage(
+        materialsBookingItemsPath,
+        ListQuery(page: page, pageSize: 100),
+        MaterialsBookingItem.fromJson,
+      );
+      items.addAll(result.items);
+      if (result.items.isEmpty || items.length >= result.totalCount) {
+        return items;
+      }
+    }
+  }
+
+  /// GET /materials-bookings/items/:itemId — one line with its approved
+  /// suppliers and every booking made against it.
+  Future<MaterialsBookingItem> fetchMaterialsBookingItem(int itemId) async {
+    final response = await _authorizedRequest(
+      'GET',
+      apiUri('/materials-bookings/items/$itemId'),
+    );
+    return MaterialsBookingItem.fromJson(
+      _decodeOrThrow(response) as Map<String, dynamic>,
+    );
+  }
+
+  /// POST /materials-bookings — books [qty] of a line with one of its
+  /// approved suppliers, at the approved price. Returns the line's row as
+  /// it stands afterwards, bookings included.
+  Future<MaterialsBookingItem> createMaterialsBooking({
+    required int itemId,
+    required int supplierId,
+    required double qty,
+    required MaterialsBookingTerms terms,
+  }) async {
+    final response = await _authorizedRequest(
+      'POST',
+      apiUri('/materials-bookings'),
+      headers: _jsonHeaders,
+      body: jsonEncode({
+        'itemId': itemId,
+        'supplierId': supplierId,
+        'qty': qty,
+        ...terms.toJson(),
+      }),
+    );
+    final body = _decodeOrThrow(response) as Map<String, dynamic>;
+    return MaterialsBookingItem.fromJson(body['item'] as Map<String, dynamic>);
+  }
 
   /// GET /suppliers/:id — full supplier detail with every grid loaded.
   Future<Supplier> fetchSupplier(int id) async {

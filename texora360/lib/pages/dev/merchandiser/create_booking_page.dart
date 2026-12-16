@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/mock_materials_booking_detail.dart';
+import '../../../model/materials_booking/materials_booking_model.dart';
+import '../../../services/fetchapi.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../utility/responsive.dart';
@@ -8,331 +9,214 @@ import '../../../widgets/page_layout.dart';
 import '../../../widgets/selecting_and_copying_text.dart';
 import 'booking_workflow_widgets.dart';
 
-/// Create Booking page opened when clicking a row/CS Number on Materials Booking.
+/// Books one Materials Booking line with one of its approved suppliers, and
+/// shows the bookings already made against it. With no balance left it only
+/// shows them.
 class CreateBookingPage extends StatefulWidget {
-  final String csNumber;
-  final String? usn;
+  final int itemId;
+  final FetchApi? api;
 
-  const CreateBookingPage({
-    super.key,
-    required this.csNumber,
-    this.usn,
-  });
+  const CreateBookingPage({super.key, required this.itemId, this.api});
 
   @override
   State<CreateBookingPage> createState() => _CreateBookingPageState();
 }
 
 class _CreateBookingPageState extends State<CreateBookingPage> {
-  late MaterialsBookingDetail _detail;
-  late String _supplier;
-  late String _paymentTerm;
-  late String _deliveryLocation;
-  late String _partialDelivery;
-  late String _deliveryDate;
-  late String _transportMode;
-  late List<BookingBreakdownRow> _rows;
+  late final FetchApi _api = widget.api ?? FetchApi();
+
+  MaterialsBookingItem? _item;
+  Object? _error;
+  List<String> _locations = const [];
+  MaterialsBookingTerms _terms = const MaterialsBookingTerms();
+  BookingLine? _line;
+  bool _sending = false;
 
   @override
   void initState() {
     super.initState();
-    _initFromWidget();
+    _load();
+    fetchBookingLocations(_api).then((names) {
+      if (mounted) setState(() => _locations = names);
+    });
   }
 
   @override
   void didUpdateWidget(covariant CreateBookingPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.csNumber != widget.csNumber || oldWidget.usn != widget.usn) {
-      _initFromWidget();
+    if (oldWidget.itemId != widget.itemId) {
+      _item = null;
+      _line = null;
+      _terms = const MaterialsBookingTerms();
+      _load();
     }
   }
 
-  void _initFromWidget() {
-    _detail = MockMaterialsBookingDetailData.forCsNumber(
-      widget.csNumber,
-      usn: widget.usn,
-    );
-    _supplier = _detail.supplier;
-    _paymentTerm = _detail.paymentTerm;
-    _deliveryLocation = _detail.deliveryLocation;
-    _partialDelivery = _detail.partialDelivery;
-    _deliveryDate = _detail.deliveryDate;
-    _transportMode = _detail.transportMode;
-    _rows = _detail.breakdownRows.map((r) => r.copy()).toList();
-  }
-
-  Future<void> _pickHeaderDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(2026, 12, 15),
-      firstDate: DateTime(2024),
-      lastDate: DateTime(2030),
-    );
-    if (picked != null && mounted) {
-      setState(() => _deliveryDate = formatBookingDate(picked));
+  Future<void> _load() async {
+    final id = widget.itemId;
+    setState(() => _error = null);
+    try {
+      final item = await _api.fetchMaterialsBookingItem(id);
+      if (mounted && id == widget.itemId) setState(() => _show(item));
+    } catch (e) {
+      if (mounted && id == widget.itemId) setState(() => _error = e);
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
-    );
+  /// Adopts [item]; a line with a single approved supplier starts with it.
+  void _show(MaterialsBookingItem item) {
+    _item = item;
+    _line = item.canBook && item.suppliers.length == 1
+        ? BookingLine(item: item, supplier: item.suppliers.first)
+        : null;
+  }
+
+  void _message(String text) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _send() async {
+    final line = _line;
+    if (line == null) return _message('Please select a supplier first');
+    final problem = line.problem;
+    if (problem != null) return _message(problem);
+    if (!await confirmBooking(
+      context,
+      supplier: line.supplier.name,
+      lines: [line],
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _sending = true);
+    try {
+      final item = await _api.createMaterialsBooking(
+        itemId: line.item.itemId,
+        supplierId: line.supplier.supplierId,
+        qty: line.qty,
+        terms: _terms,
+      );
+      if (!mounted) return;
+      setState(() => _show(item));
+      final no = item.bookings.isEmpty ? '' : ' ${item.bookings.last.bookingNo}';
+      _message('Booking$no saved for ${line.supplier.name}');
+    } catch (e) {
+      if (mounted) _message(bookingErrorText(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
+    final item = _item;
+    final canBook = item?.canBook ?? false;
+    final title = item == null || canBook ? 'Create Booking' : 'Booking Details';
+    final gap = SizedBox(height: Responsive.isMobile(context) ? 12 : 16);
 
     return PageLayout(
       content: AppSelectionArea(
         child: SafeArea(
           child: SingleChildScrollView(
-            child: Padding(
-              padding: Responsive.pagePadding(context),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BookingTopBar(
-                    title: _detail.isBooked
-                        ? 'Booking Details'
-                        : 'Create Booking',
-                    statusBadge: _detail.isBooked ? 'Booked' : null,
-                    breadcrumbLabel: _detail.isBooked
-                        ? 'Booking Details'
-                        : 'Create Booking',
-                    showDraftActions: !_detail.isBooked,
-                    onGeneratePdf: () => _showMessage(
-                      'Booking PDF generated for ${_detail.csNumber}',
+            padding: Responsive.pagePadding(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BookingTopBar(
+                  title: title,
+                  breadcrumbLabel: title,
+                  statusBadge: item?.status,
+                  sending: _sending,
+                  onSendToSupplier: canBook ? _send : null,
+                ),
+                gap,
+                if (item == null)
+                  BookingLoadState(error: _error, onRetry: _load)
+                else ...[
+                  BookingWorkflowStepperCard(steps: bookingSteps(item)),
+                  gap,
+                  _informationCard(item),
+                  if (canBook) ...[
+                    gap,
+                    BookingCard(
+                      title: 'Booking Breakdown',
+                      child: _line == null
+                          ? const Text('Select a supplier to enter the quantity.')
+                          : BookingBreakdownTable(
+                              isBulk: false,
+                              lines: [_line!],
+                              enabled: !_sending,
+                              onChanged: () => setState(() {}),
+                            ),
                     ),
-                    onSaveDraft: () =>
-                        _showMessage('Draft saved for ${_detail.csNumber}'),
-                    onSendToSupplier: () =>
-                        _showMessage('Booking sent to $_supplier'),
-                  ),
-                  SizedBox(height: isMobile ? 12 : 16),
-                  BookingWorkflowStepperCard(steps: _detail.steps),
-                  SizedBox(height: isMobile ? 12 : 16),
-                  _SingleBookingInformationCard(
-                    detail: _detail,
-                    supplier: _supplier,
-                    paymentTerm: _paymentTerm,
-                    deliveryLocation: _deliveryLocation,
-                    partialDelivery: _partialDelivery,
-                    deliveryDate: _deliveryDate,
-                    transportMode: _transportMode,
-                    onSupplierChanged: (v) => setState(() => _supplier = v),
-                    onPaymentTermChanged: (v) =>
-                        setState(() => _paymentTerm = v),
-                    onDeliveryLocationChanged: (v) =>
-                        setState(() => _deliveryLocation = v),
-                    onPartialDeliveryChanged: (v) =>
-                        setState(() => _partialDelivery = v),
-                    onPickDeliveryDate: _pickHeaderDate,
-                    onTransportModeChanged: (v) =>
-                        setState(() => _transportMode = v),
-                  ),
-                  SizedBox(height: isMobile ? 12 : 16),
-                  BookingBreakdownSection(
-                    isBulk: false,
-                    rows: _rows,
-                    onAddRow: () => setState(() {
-                      _rows.add(
-                        BookingBreakdownRow(
-                          style: _detail.styleNo,
-                          csNumber: _detail.csNumber,
-                          usnNumber: _detail.usn,
-                          itemName: _detail.itemName,
-                        ),
-                      );
-                    }),
-                    onDuplicateRow: (index) => setState(() {
-                      _rows.insert(index + 1, _rows[index].copy());
-                    }),
-                    onDeleteRow: (index) => setState(() {
-                      if (_rows.length > 1) _rows.removeAt(index);
-                    }),
-                    onExport: () => _showMessage('Exporting breakdown...'),
-                    onChanged: () => setState(() {}),
-                  ),
+                  ],
+                  if (item.bookings.isNotEmpty) ...[
+                    gap,
+                    BookingCard(
+                      title: 'Bookings (${item.bookings.length})',
+                      child: BookingEntriesTable(item: item),
+                    ),
+                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
-}
 
-class _SingleBookingInformationCard extends StatelessWidget {
-  final MaterialsBookingDetail detail;
-  final String supplier;
-  final String paymentTerm;
-  final String deliveryLocation;
-  final String partialDelivery;
-  final String deliveryDate;
-  final String transportMode;
-  final ValueChanged<String> onSupplierChanged;
-  final ValueChanged<String> onPaymentTermChanged;
-  final ValueChanged<String> onDeliveryLocationChanged;
-  final ValueChanged<String> onPartialDeliveryChanged;
-  final VoidCallback onPickDeliveryDate;
-  final ValueChanged<String> onTransportModeChanged;
-
-  const _SingleBookingInformationCard({
-    required this.detail,
-    required this.supplier,
-    required this.paymentTerm,
-    required this.deliveryLocation,
-    required this.partialDelivery,
-    required this.deliveryDate,
-    required this.transportMode,
-    required this.onSupplierChanged,
-    required this.onPaymentTermChanged,
-    required this.onDeliveryLocationChanged,
-    required this.onPartialDeliveryChanged,
-    required this.onPickDeliveryDate,
-    required this.onTransportModeChanged,
-  });
-
-    @override
-  Widget build(BuildContext context) {
-    final isMobile = Responsive.isMobile(context);
-    final showBookingId = detail.isBooked &&
-        detail.bookingId != null &&
-        detail.bookingId!.isNotEmpty &&
-        detail.bookingId != '-';
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isMobile ? 12 : 16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
+  Widget _informationCard(MaterialsBookingItem item) {
+    final supplierLabels = bookingSupplierLabels({
+      for (final s in item.suppliers) s.supplierId: s.name,
+    });
+    return BookingCard(
+      title: 'Booking Information',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showBookingId)
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
+          LayoutBuilder(
+            builder: (context, constraints) => BookingFormGrid(
+              columns: BookingFormGrid.columnsForWidth(constraints.maxWidth),
               children: [
-                Text(
-                  'Booking ID:',
-                  style: AppTextStyles.sectionTitle.copyWith(
-                    fontSize: 16,
-                    height: 1.2,
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                Text(
-                  detail.bookingId!,
-                  style: AppTextStyles.sectionTitle.copyWith(
-                    fontSize: 16,
-                    height: 1.2,
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w500,
-                    decoration: TextDecoration.underline,
-                    decorationColor: AppColors.primary,
-                  ),
+                _ReadOnlyInfoCell(label: 'Buyer:', value: item.buyer),
+                _ReadOnlyInfoCell(label: 'Style No:', value: item.style),
+                _ReadOnlyInfoCell(label: 'CS Number:', value: item.csNumber),
+                _ReadOnlyInfoCell(label: 'USN:', value: item.usn),
+                _ReadOnlyInfoCell(label: 'Category:', value: item.category),
+                _ReadOnlyInfoCell(label: 'Item Name:', value: item.itemName),
+                _ReadOnlyInfoCell(
+                  label: 'Required / Balance:',
+                  value:
+                      '${formatBookingQty(item.requiredQty)} / '
+                      '${formatBookingQty(item.balanceQty)} ${item.unit}',
                 ),
               ],
-            )
-          else
-            Text(
-              'Booking Information',
-              style: AppTextStyles.sectionTitle.copyWith(
-                fontSize: 16,
-                height: 1.2,
-                fontWeight: FontWeight.w500,
-              ),
             ),
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cols = BookingFormGrid.columnsForWidth(constraints.maxWidth);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Row 1: read-only
-                  BookingFormGrid(
-                    columns: cols,
-                    children: [
-                      _ReadOnlyInfoCell(label: 'Buyer:', value: detail.buyer),
-                      _ReadOnlyInfoCell(label: 'Style No:', value: detail.styleNo),
-                      _ReadOnlyInfoCell(
-                        label: 'CS Number:',
-                        value: detail.csNumber,
-                        isLink: true,
-                      ),
-                      _ReadOnlyInfoCell(
-                        label: 'USN:',
-                        value: detail.usn,
-                        isLink: true,
-                      ),
-                      _ReadOnlyInfoCell(label: 'Category:', value: detail.category),
-                      _ReadOnlyInfoCell(label: 'Item Name:', value: detail.itemName),
-                      _ReadOnlyInfoCell(
-                        label: 'Item Description:',
-                        value: detail.itemDescription,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Row 2: editable (same column grid, 7th slot stays empty)
-                  BookingFormGrid(
-                    columns: cols,
-                    children: [
-                      BookingLabeledDropdown(
-                        label: 'Supplier',
-                        labelSuffix: '(2)',
-                        value: supplier,
-                        placeholder: 'Select supplier',
-                        options: MockMaterialsBookingDetailData.suppliers,
-                        onSelected: onSupplierChanged,
-                      ),
-                      BookingLabeledDropdown(
-                        label: 'Payment Term:',
-                        value: paymentTerm,
-                        placeholder: 'Select payment term',
-                        options: MockMaterialsBookingDetailData.paymentTerms,
-                        onSelected: onPaymentTermChanged,
-                      ),
-                      BookingLabeledDropdown(
-                        label: 'Delivery Location:',
-                        value: deliveryLocation,
-                        placeholder: 'Select location',
-                        options: MockMaterialsBookingDetailData.deliveryLocations,
-                        onSelected: onDeliveryLocationChanged,
-                      ),
-                      BookingLabeledDropdown(
-                        label: 'Partial Delivery:',
-                        value: partialDelivery,
-                        placeholder: 'Select option',
-                        options: MockMaterialsBookingDetailData.partialDeliveries,
-                        onSelected: onPartialDeliveryChanged,
-                      ),
-                      BookingLabeledDateField(
-                        label: 'Delivery date:',
-                        value: deliveryDate,
-                        onTap: onPickDeliveryDate,
-                      ),
-                      BookingLabeledDropdown(
-                        label: 'Transport Mode:',
-                        value: transportMode,
-                        placeholder: 'Select transport mode',
-                        options: MockMaterialsBookingDetailData.transportModes,
-                        onSelected: onTransportModeChanged,
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            },
           ),
+          if (item.canBook) ...[
+            const SizedBox(height: 16),
+            BookingTermsFields(
+              terms: _terms,
+              locations: _locations,
+              onChanged: (terms) => setState(() => _terms = terms),
+              leading: [
+                BookingLabeledDropdown(
+                  label: 'Supplier',
+                  labelSuffix: '(${item.suppliers.length})',
+                  value: supplierLabels[_line?.supplier.supplierId] ?? '',
+                  placeholder: 'Select supplier',
+                  options: supplierLabels.values.toList(),
+                  onSelected: (label) => setState(() {
+                    final supplier = item.suppliers.firstWhere(
+                      (s) => supplierLabels[s.supplierId] == label,
+                    );
+                    _line = BookingLine(item: item, supplier: supplier);
+                  }),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -342,13 +226,8 @@ class _SingleBookingInformationCard extends StatelessWidget {
 class _ReadOnlyInfoCell extends StatelessWidget {
   final String label;
   final String value;
-  final bool isLink;
 
-  const _ReadOnlyInfoCell({
-    required this.label,
-    required this.value,
-    this.isLink = false,
-  });
+  const _ReadOnlyInfoCell({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -356,25 +235,15 @@ class _ReadOnlyInfoCell extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          style: AppTextStyles.subText.copyWith(
-            fontSize: 12,
-            height: 1.4,
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
+        BookingFieldLabel(label: label),
         const SizedBox(height: 6),
         Text(
-          value, // no maxLines: Item Description wraps to 2 lines like Figma
+          value.trim().isEmpty ? '-' : value,
           style: AppTextStyles.tableData.copyWith(
-            fontSize: 16,
+            fontSize: 14,
             height: 1.2,
             fontWeight: FontWeight.w500,
-            color: isLink ? AppColors.primary : AppColors.textPrimary,
-            decoration: isLink ? TextDecoration.underline : null,
-            decorationColor: AppColors.primary,
+            color: AppColors.textPrimary,
           ),
         ),
       ],
