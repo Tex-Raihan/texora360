@@ -54,6 +54,10 @@ class MaterialsBookingEntry {
 
   /// Why the supplier rejected it.
   final String rejectReason;
+
+  /// The PI the supplier submitted for it; '' until then.
+  final String piNumber;
+  final String piSubmittedAt;
   final String createdByName;
   final String createdAt;
 
@@ -70,6 +74,8 @@ class MaterialsBookingEntry {
     required this.deliveryDate,
     required this.status,
     required this.rejectReason,
+    this.piNumber = '',
+    this.piSubmittedAt = '',
     required this.createdByName,
     required this.createdAt,
   });
@@ -88,6 +94,8 @@ class MaterialsBookingEntry {
         deliveryDate: _text(json['deliveryDate']),
         status: _text(json['status']),
         rejectReason: _text(json['rejectReason']),
+        piNumber: _text(json['piNumber']),
+        piSubmittedAt: _text(json['piSubmittedAt']),
         createdByName: _text(json['createdByName']),
         createdAt: _text(json['createdAt']),
       );

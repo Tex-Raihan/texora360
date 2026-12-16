@@ -3,6 +3,7 @@ import 'package:texora360/services/fetchapi.dart';
 import 'package:texora360/theme/app_colors.dart';
 import 'package:texora360/theme/app_text_styles.dart';
 import 'package:texora360/utility/responsive.dart';
+import 'package:texora360/pages/dev/commercial/supplier_pi_dialog.dart';
 import 'package:texora360/widgets/breadcrumb.dart';
 import 'package:texora360/widgets/header_title.dart';
 import 'package:texora360/widgets/icon_widgets.dart';
@@ -41,7 +42,7 @@ class MaterialsBookingListPage extends StatelessWidget {
 }
 
 /// PI Management (backend2 GET /pis/list): every PI record with the cost
-/// sheet line it is for.
+/// sheet line it is for. A PI a supplier submitted opens on a tap.
 class PiManagementListPage extends StatelessWidget {
   final FetchApi? api;
 
@@ -53,6 +54,11 @@ class PiManagementListPage extends StatelessWidget {
     title: 'PI Management',
     pageKey: 'pi_management',
     path: '/pis/list',
+    onRowTap: (context, api, row) {
+      if (row['supplierPiId'] case final num id) {
+        showSupplierPiDialog(context, api, id.toInt());
+      }
+    },
     columns: const [
       _Col('PI Number', 'piNumber', 9),
       _Col('Supplier', 'supplierName', 11),
@@ -142,6 +148,7 @@ class _ServerListScreen extends StatefulWidget {
   final String pageKey;
   final String path;
   final List<_Col> columns;
+  final void Function(BuildContext, FetchApi, Map<String, dynamic>)? onRowTap;
 
   const _ServerListScreen({
     required this.api,
@@ -149,6 +156,7 @@ class _ServerListScreen extends StatefulWidget {
     required this.pageKey,
     required this.path,
     required this.columns,
+    this.onRowTap,
   });
 
   @override
@@ -240,6 +248,9 @@ class _ServerListScreenState extends State<_ServerListScreen> {
                     serverSearch: _search,
                     serverPageSize: _pageSize,
                     exportName: widget.title,
+                    onRowTap: widget.onRowTap == null
+                        ? null
+                        : (row) => widget.onRowTap!(context, _api, row),
                     // "Clear filters" empties the search box too.
                     onClearAllFilters: () {
                       _searchController.clear();

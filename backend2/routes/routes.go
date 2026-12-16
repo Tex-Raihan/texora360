@@ -87,6 +87,8 @@ func RegisterRoutes(router *gin.Engine, db *gorm.DB) {
 		controllers.MountPortalServerLists(portal)
 		// The merchandiser's bookings with the supplier, to confirm or reject.
 		controllers.MountPortalMaterialBookings(portal)
+		// The PIs it issues for the bookings it confirmed.
+		controllers.MountPortalPis(portal)
 		portal.GET("/bids/waiting", controllers.GetMyWaitingBids)
 		portal.GET("/bids/opted-out", controllers.GetMyOptedOutBids)
 		portal.GET("/bids/active", controllers.GetMyActiveBids)
@@ -366,6 +368,8 @@ func RegisterRoutes(router *gin.Engine, db *gorm.DB) {
 		// Server-side filtered ERP lists (controllers/server_lists.go):
 		// <list>, <list>/values, <list>/export next to each existing list.
 		controllers.MountServerLists(protected)
+		// A PI a supplier submitted, opened from PI Management.
+		protected.GET("/supplier-pis/:id", controllers.GetSupplierPi)
 		// Materials Booking (controllers/materials_booking_controller.go).
 		controllers.MountMaterialsBooking(protected)
 		// Server-side filtered Suppliers List (internal/platform/listquery).

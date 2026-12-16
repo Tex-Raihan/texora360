@@ -96,7 +96,9 @@ To have lines to book on the Materials Booking page, run
 in git). It approves the demo POs, consumption and supplier prices, and deletes
 every local booking first. It also approves the test supplier login's company and gives
 it two items (the zipper and the woven label), so a booking made for them can be
-confirmed or rejected in the supplier app's Order List.
+confirmed or rejected in the supplier app's Order List, and then have its PI
+sent from PI Submission. Uploading a PI document does not work locally, because
+the Firebase key is a dummy.
 
 ## Checks
 

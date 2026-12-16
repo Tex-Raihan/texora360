@@ -192,7 +192,8 @@ class BookingWorkflowStep {
 }
 
 /// The booking's stages. [item]'s latest booking marks "Submitted to
-/// Supplier"; the PI stages are tracked on the PI Management page.
+/// Supplier", and the PI its supplier sent for it "PI Received"; what
+/// follows is tracked on the PI Management page.
 List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
   final last = item == null || item.bookings.isEmpty
       ? null
@@ -205,7 +206,14 @@ List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
       timestamp: last == null ? '' : formatBookingApiDate(last.createdAt),
       isDone: last != null,
     ),
-    const BookingWorkflowStep(title: 'PI Received'),
+    BookingWorkflowStep(
+      title: 'PI Received',
+      actorName: last?.piNumber ?? '',
+      timestamp: last == null || last.piSubmittedAt.isEmpty
+          ? ''
+          : formatBookingApiDate(last.piSubmittedAt),
+      isDone: last != null && last.piSubmittedAt.isNotEmpty,
+    ),
     const BookingWorkflowStep(title: 'PI Submit'),
   ];
 }

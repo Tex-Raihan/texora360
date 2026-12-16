@@ -54,16 +54,14 @@ String _fmtQty(num n, String unit) {
 
 String _statusLabel(PiStatus s) => switch (s) {
   PiStatus.pendingPi => 'Pending PI',
+  PiStatus.draft => 'Draft',
   PiStatus.submitted => 'Submitted',
-  PiStatus.returned => 'Returned',
-  PiStatus.approved => 'Approved',
 };
 
 String _actionLabel(PiStatus s) => switch (s) {
   PiStatus.pendingPi => 'Issue PI',
-  PiStatus.submitted => '-',
-  PiStatus.returned => 'Resubmit PI',
-  PiStatus.approved => '-',
+  PiStatus.draft => 'Continue PI',
+  PiStatus.submitted => 'View PI',
 };
 
 TextStyle _dataStyle(BuildContext c) =>
@@ -83,50 +81,46 @@ Widget _text(BuildContext c, String v, {TextStyle? style}) => Text(
 );
 
 class PiSubmissionListPage extends StatefulWidget {
-  const PiSubmissionListPage({super.key});
+  const PiSubmissionListPage({super.key, this.api});
+
+  final FetchApi? api;
 
   @override
   State<PiSubmissionListPage> createState() => _PiSubmissionListPageState();
 }
 
 class _PiSubmissionListPageState extends State<PiSubmissionListPage> {
-  final FetchApi _api = FetchApi();
+  late final FetchApi _api = widget.api ?? FetchApi();
   late String _query = ServerListStore.savedSearch(_pageKey);
   late final TextEditingController _search = TextEditingController(
     text: _query,
   );
 
-  /// The supplier's bookings with their PI, filtered, sorted, searched and
+  /// The supplier's confirmed bookings with their PI, filtered, sorted, searched and
   /// paged on the server over the whole list.
-  // late final ServerListSource<PiSubmissionRow> _source =
-  //     ServerListSource.fetchApi(
-  //       _api,
-  //       '/supplier-portal/pi-submissions/list',
-  //       PiSubmissionRow.fromJson,
-  //     );
+  late final ServerListSource<PiSubmissionRow> _source =
+      ServerListSource.fetchApi(
+        _api,
+        '${FetchApi.myPisPath}/list',
+        PiSubmissionRow.fromJson,
+      );
 
   @override
   void dispose() {
     _search.dispose();
-    _api.close();
+    if (widget.api == null) _api.close();
     super.dispose();
   }
 
-void _createBulkPi() {
-  context.go(SupplierPaths.createBulkPi);
-}
-  void _open(PiSubmissionRow row) {
-    switch (row.status) {
-      case PiStatus.pendingPi:
-        context.go('${SupplierPaths.issuePi}?id=${row.bookingId}');
-      case PiStatus.submitted:
-      case PiStatus.returned:
-      case PiStatus.approved:
-        context.go('${SupplierPaths.piStatus}?id=${row.bookingId}');
-    }
+  void _createBulkPi() {
+    context.go(SupplierPaths.createBulkPi);
   }
 
-
+  void _open(PiSubmissionRow row) => context.go(switch (row.status) {
+    PiStatus.pendingPi => '${SupplierPaths.issuePi}?booking=${row.id}',
+    PiStatus.draft => '${SupplierPaths.issuePi}?pi=${row.piId}',
+    PiStatus.submitted => '${SupplierPaths.piStatus}?pi=${row.piId}',
+  });
 
   List<UniversalListColumn<PiSubmissionRow>> get _columns => [
     // The table numbers the rows: across pages, and from 01 for a
@@ -236,17 +230,8 @@ void _createBulkPi() {
       label: 'Action',
       flex: 141,
       valueOf: (r) => _actionLabel(r.status),
-      cellBuilder: (c, r) => switch (r.status) {
-        PiStatus.pendingPi => _ActionButton(
-          label: 'Issue PI',
-          onTap: () => _open(r),
-        ),
-        PiStatus.returned => _ActionButton(
-          label: 'Resubmit PI',
-          onTap: () => _open(r),
-        ),
-        PiStatus.submitted || PiStatus.approved => _text(c, '-'),
-      },
+      cellBuilder: (c, r) =>
+          _ActionButton(label: _actionLabel(r.status), onTap: () => _open(r)),
     ),
   ];
 
@@ -272,73 +257,73 @@ void _createBulkPi() {
   }
 
   Widget _buildHeader(BuildContext context) {
-  final titleBlock = Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('PI Submission List', style: Responsive.pageTitleStyle(context)),
-      const SizedBox(height: 4),
-      Breadcrumb(
-        crumbs: const ['Dashboard', 'PI Submission List'],
-        onCrumbTap: (i) {
-          if (i == 0) context.go(SupplierPaths.dashboard);
-        },
-      ),
-    ],
-  );
-
-  final search = SearchWidget(
-    hintText: 'Search now',
-    controller: _search,
-    onChanged: (v) => setState(() => _query = v),
-  );
-
-  final createBulk = _CreateBulkPiButton(onTap: _createBulkPi);
-
-  final icons = Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      NotificationIconButton(hasUnread: true, onTap: () {}),
-      ChatIconButton(hasUnread: true, onTap: () {}),
-    ],
-  );
-
-  if (Responsive.isMobile(context)) {
-    return Column(
+    final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        titleBlock,
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: SearchWidget(
-                hintText: 'Search now',
-                width: double.infinity,
-                controller: _search,
-                onChanged: (v) => setState(() => _query = v),
-              ),
-            ),
-            icons,
-          ],
+        Text('PI Submission List', style: Responsive.pageTitleStyle(context)),
+        const SizedBox(height: 4),
+        Breadcrumb(
+          crumbs: const ['Dashboard', 'PI Submission List'],
+          onCrumbTap: (i) {
+            if (i == 0) context.go(SupplierPaths.dashboard);
+          },
         ),
-        const SizedBox(height: 12),
-        createBulk, // on mobile it goes on its own row
+      ],
+    );
+
+    final search = SearchWidget(
+      hintText: 'Search now',
+      controller: _search,
+      onChanged: (v) => setState(() => _query = v),
+    );
+
+    final createBulk = _CreateBulkPiButton(onTap: _createBulkPi);
+
+    final icons = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NotificationIconButton(hasUnread: true, onTap: () {}),
+        ChatIconButton(hasUnread: true, onTap: () {}),
+      ],
+    );
+
+    if (Responsive.isMobile(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          titleBlock,
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SearchWidget(
+                  hintText: 'Search now',
+                  width: double.infinity,
+                  controller: _search,
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              icons,
+            ],
+          ),
+          const SizedBox(height: 12),
+          createBulk, // on mobile it goes on its own row
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: titleBlock),
+        search,
+        const SizedBox(width: 12),
+        createBulk, // <- new, right after the search box
+        const SizedBox(width: 12),
+        icons,
       ],
     );
   }
-
-  return Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
-    children: [
-      Expanded(child: titleBlock),
-      search,
-      const SizedBox(width: 12),
-      createBulk, // <- new, right after the search box
-      const SizedBox(width: 12),
-      icons,
-    ],
-  );
-}
 
   Widget _buildCard(BuildContext context) {
     return Container(
@@ -352,11 +337,10 @@ void _createBulkPi() {
       // 85)" and the pager, recounted and back to page 1 after any filter.
       child: UniversalTableWidget<PiSubmissionRow>(
         pageKey: _pageKey,
-      rows: piSubmissionDummyRows,
-        // rows: const [],
-        // server: _source,
-        // serverSearch: _query,
-        // serverPageSize: _pageSize,
+        rows: const [],
+        server: _source,
+        serverSearch: _query,
+        serverPageSize: _pageSize,
         exportName: 'PI Submissions',
         // "Clear filters" empties the search box too.
         onClearAllFilters: () {
@@ -390,11 +374,10 @@ class _StatusPill extends StatelessWidget {
         AppColors.statusSubmittedBg,
         AppColors.statusSubmittedText,
       ),
-      PiStatus.returned => (
-        AppColors.statusAtRiskBg,
-        AppColors.statusAtRiskText,
+      PiStatus.draft => (
+        AppColors.statusInDiscussionBg,
+        AppColors.statusInDiscussionText,
       ),
-      PiStatus.approved => (AppColors.statusGoodBg, AppColors.statusGoodText),
     };
 
     return Container(
@@ -468,7 +451,7 @@ class _CreateBulkPiButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Container(
-          width: 167,
+          constraints: const BoxConstraints(minWidth: 167),
           height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 17.5, vertical: 13),
           child: Row(

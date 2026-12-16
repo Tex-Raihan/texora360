@@ -63,8 +63,6 @@ func MountPortalServerLists(portal gin.IRoutes) {
 		loadPortalAwardList)
 	listquery.Mount(portal, "/bookings/list", portalBookingListSpec, "Bookings",
 		loadPortalAwardList)
-	listquery.Mount(portal, "/pi-submissions/list", portalPiListSpec, "PI Submissions",
-		loadPortalPiList)
 }
 
 // collectPages reads every page of a paged service call.
@@ -1056,114 +1054,6 @@ func loadApprovedItemList(c *gin.Context, pageFilters bool) ([]approvedItemRow, 
 	return out, true
 }
 
-// ---- Supplier Portal: PI Submission List -----------------------------------
-
-// portalPiRow is one of the signed-in supplier's bookings with the PI it
-// has submitted for it (its latest one), if any.
-type portalPiRow struct {
-	portalAwardRow
-	PiNumber string `json:"piNumber"`
-	PiStatus string `json:"piStatus"`
-	// DueDays is how many days are left until the Required Date (0 once it
-	// has passed); null when the booking has no Required Date.
-	DueDays *int `json:"dueDays"`
-}
-
-var portalPiListSpec = listquery.RowSpec[portalPiRow]{
-	Columns: []listquery.RowColumn[portalPiRow]{
-		{Key: "piNumber", Label: "PI Number", Get: func(r portalPiRow) any { return r.PiNumber }},
-		{Key: "bookingId", Label: "Booking ID", Get: func(r portalPiRow) any { return r.BookingID }},
-		{Key: "buyer", Label: "Buyer", Get: func(r portalPiRow) any { return r.Buyer }},
-		{Key: "category", Label: "Category", Get: func(r portalPiRow) any { return r.Category }},
-		{Key: "itemName", Label: "Item Name", Get: func(r portalPiRow) any { return r.ItemName }},
-		{Key: "factory", Label: "Factory", Get: func(r portalPiRow) any { return r.Factory }},
-		{Key: "quantity", Label: "Booking Qty", Type: listquery.Number, Get: func(r portalPiRow) any { return r.Quantity }},
-		{Key: "bookingDate", Label: "Booking Date", Type: listquery.Date, Get: func(r portalPiRow) any { return r.BookingDate }},
-		{Key: "requiredDate", Label: "Required Date", Type: listquery.Date, Get: func(r portalPiRow) any { return r.RequiredDate }},
-		{Key: "dueDays", Label: "Due Day", Type: listquery.Number, Get: func(r portalPiRow) any {
-			if r.DueDays == nil {
-				return nil
-			}
-			return *r.DueDays
-		}},
-		{Key: "piStatus", Label: "Status", Get: func(r portalPiRow) any { return r.PiStatus }},
-	},
-	SearchKeys: []string{"piNumber", "bookingId", "buyer", "category", "itemName", "factory"},
-}
-
-// portalPiStatus is a booking's PI stage from its latest PI's status.
-func portalPiStatus(pi *models.PI) string {
-	if pi == nil {
-		return "Pending PI"
-	}
-	v := strings.ToLower(pi.Status)
-	switch {
-	case strings.Contains(v, "approv"):
-		return "Approved"
-	case strings.Contains(v, "return"), strings.Contains(v, "reject"), strings.Contains(v, "back"):
-		return "Returned"
-	}
-	return "Submitted"
-}
-
-// portalDueDays is the days left from today until raw (a date or RFC 3339
-// time), 0 once past; nil when raw is not a date.
-func portalDueDays(raw string, now time.Time) *int {
-	raw = strings.TrimSpace(raw)
-	day, err := time.Parse(time.DateOnly, raw)
-	if err != nil {
-		t, err2 := time.Parse(time.RFC3339, raw)
-		if err2 != nil {
-			return nil
-		}
-		day = t
-	}
-	due := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	days := max(int(due.Sub(today).Hours()/24), 0)
-	return &days
-}
-
-// loadPortalPiList is the signed-in supplier's bookings, each with the
-// latest PI it submitted for that booking's item.
-func loadPortalPiList(c *gin.Context, pageFilters bool) ([]portalPiRow, bool) {
-	_, me, ok := loadPortalBidder(c)
-	if !ok {
-		return nil, false
-	}
-	bookings, ok := loadPortalAwardList(c, pageFilters)
-	if !ok {
-		return nil, false
-	}
-	itemIDs := make([]uint, 0, len(bookings))
-	for _, b := range bookings {
-		itemIDs = append(itemIDs, b.ItemID)
-	}
-	latest := map[uint]*models.PI{}
-	if len(itemIDs) > 0 {
-		var pis []models.PI
-		if err := config.DB.Where("supplier_id = ? AND item_id IN ?", me.ID, uniqueIDs(itemIDs)).
-			Order("id asc").Find(&pis).Error; err != nil {
-			writeServiceError(c, err)
-			return nil, false
-		}
-		for i := range pis {
-			latest[pis[i].ItemID] = &pis[i]
-		}
-	}
-	now := time.Now()
-	out := make([]portalPiRow, 0, len(bookings))
-	for _, b := range bookings {
-		pi := latest[b.ItemID]
-		row := portalPiRow{portalAwardRow: b, PiStatus: portalPiStatus(pi), DueDays: portalDueDays(b.RequiredDate, now)}
-		if pi != nil {
-			row.PiNumber = pi.PINumber
-		}
-		out = append(out, row)
-	}
-	return out, true
-}
-
 // ---- ERP: Materials Booking ------------------------------------------------
 
 // materialsBookingListSpec is the Booking List's columns plus the supplier,
@@ -1205,6 +1095,9 @@ type piListRow struct {
 	SubmitDate   string  `json:"submitDate"`
 	ApproveDate  string  `json:"approveDate"`
 	Status       string  `json:"status"`
+	// SupplierPiID is the PI a supplier submitted in its portal
+	// (GET /supplier-pis/:id); null on a record staff made.
+	SupplierPiID *uint `json:"supplierPiId"`
 }
 
 var piListSpec = listquery.RowSpec[piListRow]{
@@ -1240,7 +1133,8 @@ func loadPiList(c *gin.Context, _ bool) ([]piListRow, bool) {
 			item.category AS category, sheet.buyer AS buyer, sheet.order_no AS cs_number,
 			pi.pi_type AS pi_type, pi.all_pi_qty AS qty, pi.um AS unit, pi.currency AS currency,
 			pi.all_pi_value AS value, pi.submit_date AS submit_date,
-			pi.approve_date AS approve_date, pi.status AS status`).
+			pi.approve_date AS approve_date, pi.status AS status, spi.id AS supplier_pi_id`).
+		Joins("LEFT JOIN supplier_pis AS spi ON spi.id = pi.pi_id AND spi.supplier_id = pi.supplier_id").
 		Joins("LEFT JOIN items AS item ON item.id = pi.item_id AND item.deleted_at IS NULL").
 		Joins("LEFT JOIN cost_sheets AS sheet ON sheet.id = item.cost_sheet_id AND sheet.deleted_at IS NULL").
 		Where("pi.deleted_at IS NULL").

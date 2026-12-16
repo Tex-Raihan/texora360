@@ -249,3 +249,34 @@ staff app). A supplier reaches only its own; another supplier's is a 404.
 - `/supplier-portal/bookings/list` is older and different: it lists the
   supplier's approved prices, not these bookings. The dashboard's
   `bookingsToAction` and `awaiting_booking` do not read bookings yet.
+
+## PI submissions
+
+The PIs (proforma invoices) a supplier issues for the bookings it confirmed:
+one PI for one booking, or a bulk PI for several. A supplier reaches only its
+own.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/supplier-portal/pi-submissions/list` | its confirmed bookings, each with its PI; listquery list, with `/values` and `/export` |
+| GET | `/supplier-portal/pi-submissions/bookings` | confirmed bookings no PI is for yet |
+| POST | `/supplier-portal/pi-submissions` | saves a new PI: a draft, or sent with `"submit": true` |
+| GET | `/supplier-portal/pi-submissions/:id` | one PI |
+| PUT | `/supplier-portal/pi-submissions/:id` | saves, or sends, a draft |
+| GET | `/supplier-pis/:id` | staff: a sent PI (a draft is a 404) |
+
+- A booking's `piStatus` is `Pending PI`, `Draft` or `Submitted`. A booking is
+  on one PI at most, drafts included (409 `booking_has_pi`).
+- A draft may be incomplete; only its supplier sees it. A sent PI can't be
+  changed (409 `already_submitted`).
+- The price is the booking's approved price, never the supplier's input. The PI
+  qty can be less than the booked qty, not more. All bookings on a PI share one
+  currency.
+- The PI number is unique per supplier, whatever the case (409
+  `pi_number_taken`).
+- A document's `url` must be a file the same login uploaded through
+  `/supplier-portal/upload`.
+- Sending writes one `pi` record per item (`status` `submitted`), which is what
+  PI Management (`/pis/list`) reads. Charges are only on the PI itself, not in
+  those records' value. The cost sheet's PI price, qty and value are not filled.
+- Staff can't approve or return a PI yet.

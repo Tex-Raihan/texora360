@@ -1775,6 +1775,44 @@ class FetchApi {
     return _decodeOrThrow(response) as Map<String, dynamic>;
   }
 
+  static const myPisPath = '/supplier-portal/pi-submissions';
+
+  /// GET /supplier-portal/pi-submissions/bookings — the signed-in
+  /// supplier's confirmed bookings that have no PI yet.
+  Future<List<Map<String, dynamic>>> fetchMyPiBookings() async {
+    final response = await _authorizedRequest(
+      'GET',
+      apiUri('$myPisPath/bookings'),
+    );
+    return (_decodeOrThrow(response) as List).cast<Map<String, dynamic>>();
+  }
+
+  /// GET /supplier-portal/pi-submissions/:id.
+  Future<Map<String, dynamic>> fetchMyPi(int id) async {
+    final response = await _authorizedRequest('GET', apiUri('$myPisPath/$id'));
+    return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
+  /// Saves [pi] as a new PI, or over draft [id]; its `submit` sends it.
+  Future<Map<String, dynamic>> saveMyPi(
+    Map<String, dynamic> pi, {
+    int? id,
+  }) async {
+    final response = await _authorizedRequest(
+      id == null ? 'POST' : 'PUT',
+      apiUri(id == null ? myPisPath : '$myPisPath/$id'),
+      headers: _jsonHeaders,
+      body: jsonEncode(pi),
+    );
+    return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
+  /// GET /supplier-pis/:id — a PI a supplier submitted, for staff.
+  Future<Map<String, dynamic>> fetchSupplierPi(int id) async {
+    final response = await _authorizedRequest('GET', apiUri('/supplier-pis/$id'));
+    return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
   /// PUT /supplier-portal/bids/:id/offer — joins a live bid for the first
   /// time, or replaces the signed-in supplier's existing unit price.
   Future<Map<String, dynamic>> putMyBidOffer(

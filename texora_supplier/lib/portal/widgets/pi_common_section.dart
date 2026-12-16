@@ -10,60 +10,40 @@ import 'package:texora360/widgets/icon_widgets.dart';
 import 'package:texora360/widgets/input_form_fields.dart'; // LabeledDateField, kCurrencySymbols
 import 'package:texora360/widgets/universal_table_widget.dart';
 import 'package:texora_supplier/portal/models/pi_models.dart';
+import 'package:texora_supplier/portal/models/supplier_booking_model.dart';
+import 'package:texora_supplier/portal/models/supplier_pi_model.dart';
 import 'package:texora_supplier/portal/supplier_portal_layout.dart';
 
-/// draft    = Issue PI (editable details, PI QTY editable)
-/// returned = PI Status, returned (read-only)
-/// approved = PI Status, approved (read-only)
-enum PiLinesMode { draft, returned, approved }
+// Column widths from Figma (flex = pixels of the 1556px table), with the
+// Booking ID column taken out of Item Name's.
+const List<int> _tableFlex = [48, 130, 230, 190, 190, 200, 180, 210, 178];
 
-// Column widths from Figma (flex = pixels of the 1556px table).
-const List<int> _tableFlex = [48, 360, 190, 190, 200, 180, 210, 178];
-
-/// The common design of Issue PI and PI Status pages:
-/// "PI details" card + lines card (title, Export/Print, table, total row).
+/// The common design of Issue PI ([editable]) and PI Status pages:
+/// "PI details" card + lines card (title, table, total row).
 class PiCommonSection extends StatefulWidget {
-  final PiLinesMode mode;
+  final bool editable;
   final PiDetails details;
-  final List<PiLine> lines;
+  final List<SupplierPiLine> lines;
 
-  /// "PI lines" or "Booking Breakdown".
-  final String linesTitle;
-  final String requiredDateLabel;
-  final ValueChanged<PiDetails>? onDetailsChanged;
-  final VoidCallback? onLinesChanged;
+  /// Opens the booking; without it the booking is plain text.
   final VoidCallback? onBookingTap;
-  final ValueChanged<PiLine>? onUsnTap;
-  final VoidCallback? onExport;
-  final VoidCallback? onPrint;
 
   /// Additional charges. Null hides the card. Must be a growable list.
   final List<PiCharge>? charges;
-  final VoidCallback? onChargesChanged;
-  /// Bulk PI: when set (draft mode only), "Booking" is a multi-select.
+
+  /// When set (and [editable]), "Booking" is a multi-select.
   final List<String>? bookingOptions;
   final List<String> selectedBookings;
   final ValueChanged<List<String>>? onBookingsChanged;
-  /// Replaces the built-in flag before the currency code.
-  final Widget? currencyFlag;
 
   const PiCommonSection({
     super.key,
-    required this.mode,
+    required this.editable,
     required this.details,
     required this.lines,
-    this.linesTitle = 'PI lines',
-    this.onDetailsChanged,
-    this.onLinesChanged,
     this.onBookingTap,
-    this.onUsnTap,
-    this.onExport,
-    this.onPrint,
-    this.currencyFlag,
-    this.requiredDateLabel = 'Required Date',
     this.charges,
-    this.onChargesChanged,
-        this.bookingOptions,
+    this.bookingOptions,
     this.selectedBookings = const [],
     this.onBookingsChanged,
   });
@@ -76,9 +56,9 @@ class _PiCommonSectionState extends State<PiCommonSection> {
   late final TextEditingController _piNumber = TextEditingController(
     text: widget.details.piNumber,
   );
-  final Map<PiLine, TextEditingController> _qtyControllers = {};
+  final Map<SupplierPiLine, TextEditingController> _qtyControllers = {};
 
-  bool get _draft => widget.mode == PiLinesMode.draft;
+  bool get _draft => widget.editable;
   PiDetails get _d => widget.details;
   List<int> get _flexes => _tableFlex;
 
@@ -112,10 +92,7 @@ class _PiCommonSectionState extends State<PiCommonSection> {
     fontWeight: FontWeight.w400,
   );
 
-  void _detailsChanged() {
-    setState(() {});
-    widget.onDetailsChanged?.call(_d);
-  }
+  void _detailsChanged() => setState(() {});
 
   Widget _field(String label, Widget box) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,10 +126,7 @@ class _PiCommonSectionState extends State<PiCommonSection> {
               controller: _piNumber,
               style: _valueStyle,
               cursorColor: AppColors.primary,
-              onChanged: (v) {
-                _d.piNumber = v;
-                widget.onDetailsChanged?.call(_d);
-              },
+              onChanged: (v) => _d.piNumber = v,
               decoration: InputDecoration(
                 isDense: true,
                 isCollapsed: true,
@@ -218,14 +192,16 @@ class _PiCommonSectionState extends State<PiCommonSection> {
         InkWell(
           onTap: widget.onBookingTap,
           child: Text(
-            _d.bookingId,
+            _d.bookingNos,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: _valueStyle.copyWith(
-              color: AppColors.primary,
-              decoration: TextDecoration.underline,
-              decorationColor: AppColors.primary,
-            ),
+            style: widget.onBookingTap == null
+                ? _valueStyle
+                : _valueStyle.copyWith(
+                    color: AppColors.primary,
+                    decoration: TextDecoration.underline,
+                    decorationColor: AppColors.primary,
+                  ),
           ),
         ),
       ),
@@ -331,15 +307,13 @@ class _PiCommonSectionState extends State<PiCommonSection> {
       _box(
         DropdownButtonHideUnderline(
           child: DropdownButton<String>(
-            value: piPaymentTerms.contains(_d.paymentTerm)
-                ? _d.paymentTerm
-                : null,
+            value: _d.paymentTerm.isEmpty ? null : _d.paymentTerm,
             isExpanded: true,
             isDense: true,
             style: _valueStyle,
             icon: const Icon(Icons.arrow_drop_down, size: 20),
             items: [
-              for (final t in piPaymentTerms)
+              for (final t in piPaymentTermOptions(_d.paymentTerm))
                 DropdownMenuItem(
                   value: t,
                   child: Text(t, style: _valueStyle),
@@ -363,7 +337,7 @@ class _PiCommonSectionState extends State<PiCommonSection> {
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          widget.currencyFlag ?? _PiFlag(currency: _d.currency, size: 20),
+          _PiFlag(currency: _d.currency, size: 20),
           Text(_d.currency, style: _valueStyle),
         ],
       ),
@@ -444,56 +418,47 @@ class _PiCommonSectionState extends State<PiCommonSection> {
   TextStyle _data(BuildContext c) =>
       Responsive.tableRowText(c, AppTextStyles.tableData);
 
-  TextEditingController _controllerFor(PiLine l) => _qtyControllers.putIfAbsent(
+  TextEditingController _controllerFor(SupplierPiLine l) => _qtyControllers.putIfAbsent(
     l,
-    () => TextEditingController(text: piFmtInt(l.piQty)),
+    () => TextEditingController(
+      text: SupplierBooking.formatNumber(l.qty).replaceAll(',', ''),
+    ),
   );
 
-  Widget _qtyCell(BuildContext c, PiLine l) {
+  Widget _qtyCell(BuildContext c, SupplierPiLine l) {
     const height = 24.0; // the table cell leaves 24px inside a 44px row
     final width = _draft ? 112.0 : 88.0;
 
-    final Widget box = _draft
-        ? SizedBox(
-            width: width,
-            height: height,
-            child: TextField(
+    final box = Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: AppColors.dropdownBg,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: !_draft
+          ? Text(SupplierBooking.formatNumber(l.qty), style: _data(c))
+          : TextField(
               controller: _controllerFor(l),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,4}')),
+              ],
               style: _data(c),
-              textAlignVertical: TextAlignVertical.center,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: AppColors.dropdownBg,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(4),
-                  borderSide: BorderSide.none,
-                ),
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
               ),
               onChanged: (v) {
-                l.piQty = int.tryParse(v) ?? 0;
-                setState(() {}); // refresh PI Value + totals
-                widget.onLinesChanged?.call();
+                // Refresh PI Value + totals.
+                setState(() => l.qty = double.tryParse(v) ?? 0);
               },
             ),
-          )
-        : Container(
-            width: width,
-            height: height,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(
-              color: AppColors.dropdownBg,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(piFmtInt(l.piQty), style: _data(c)),
-          );
+    );
 
     return Row(
       children: [
@@ -501,77 +466,71 @@ class _PiCommonSectionState extends State<PiCommonSection> {
           child: Align(alignment: Alignment.centerLeft, child: box),
         ),
         const SizedBox(width: 8),
-        Text('PCs', style: _data(c)),
+        Text(l.unit, style: _data(c)),
       ],
     );
   }
 
-  List<UniversalListColumn<PiLine>> _columns() {
+  List<UniversalListColumn<SupplierPiLine>> _columns() {
     final f = _flexes;
     return [
-      UniversalListColumn<PiLine>(
+      UniversalListColumn<SupplierPiLine>(
         label: 'SL',
         flex: f[0],
         textAlign: TextAlign.center,
         valueOf: (l) =>
             (widget.lines.indexOf(l) + 1).toString().padLeft(2, '0'),
       ),
-      UniversalListColumn<PiLine>(
-        label: 'Item Name',
+      UniversalListColumn<SupplierPiLine>(
+        label: 'Booking ID',
         flex: f[1],
+        valueOf: (l) => l.bookingNo,
+      ),
+      UniversalListColumn<SupplierPiLine>(
+        label: 'Item Name',
+        flex: f[2],
         valueOf: (l) => l.itemName,
       ),
-      UniversalListColumn<PiLine>(
+      UniversalListColumn<SupplierPiLine>(
         label: 'USN Number',
-        flex: f[2],
-        valueOf: (l) => l.usnNumber,
-        cellBuilder: (c, l) => InkWell(
-          onTap: widget.onUsnTap == null ? null : () => widget.onUsnTap!(l),
-          child: Text(
-            l.usnNumber,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _data(c).copyWith(
-              color: AppColors.primary,
-              decoration: TextDecoration.underline,
-              decorationColor: AppColors.primary,
-            ),
-          ),
-        ),
-      ),
-      UniversalListColumn<PiLine>(
-        label: 'Booking Qty',
         flex: f[3],
-        valueOf: (l) => '${piFmtInt(l.bookingQty)} PCs',
+        valueOf: (l) => l.usn,
       ),
-      UniversalListColumn<PiLine>(
-        label: 'Approved Unit Price',
+      UniversalListColumn<SupplierPiLine>(
+        label: 'Booking Qty',
         flex: f[4],
-        valueOf: (l) => l.approvedUnitPrice.toStringAsFixed(4),
+        valueOf: (l) => piQtyText(l.bookingQty, l.unit),
       ),
-      UniversalListColumn<PiLine>(
-        label: widget.requiredDateLabel,
+      UniversalListColumn<SupplierPiLine>(
+        label: 'Approved Unit Price',
         flex: f[5],
-        valueOf: (l) => piFmtDate(l.requiredDate),
+        valueOf: (l) => l.unitPrice.toStringAsFixed(4),
       ),
-      UniversalListColumn<PiLine>(
-        label: 'PI QTY',
+      UniversalListColumn<SupplierPiLine>(
+        label: 'Required Date',
         flex: f[6],
-        valueOf: (l) => piFmtInt(l.piQty),
+        valueOf: (l) => SupplierBooking.formatDate(l.requiredDate),
+      ),
+      UniversalListColumn<SupplierPiLine>(
+        label: 'PI QTY',
+        flex: f[7],
+        valueOf: (l) => SupplierBooking.formatNumber(l.qty),
         cellBuilder: _qtyCell,
       ),
-      UniversalListColumn<PiLine>(
+      UniversalListColumn<SupplierPiLine>(
         label: 'PI Value',
-        flex: f[7],
-        valueOf: (l) => piFmtMoney(l.piValue),
+        flex: f[8],
+        valueOf: (l) => piFmtMoney(l.value),
       ),
     ];
   }
 
   Widget _buildTotalRow() {
-    final totalBooking = widget.lines.fold<int>(0, (s, l) => s + l.bookingQty);
-    final totalPiQty = widget.lines.fold<int>(0, (s, l) => s + l.piQty);
-    final totalValue = widget.lines.fold<double>(0, (s, l) => s + l.piValue);
+    double sum(double Function(SupplierPiLine) of) =>
+        widget.lines.fold(0, (s, l) => s + of(l));
+    // Metres and pieces don't add up to anything.
+    final sameUnit = widget.lines.map((l) => l.unit).toSet().length <= 1;
+    String qty(double v) => sameUnit ? SupplierBooking.formatNumber(v) : '-';
 
     final style = AppTextStyles.fieldLabel.copyWith(
       fontSize: Responsive.isLaptop(context) ? 12 : 14,
@@ -579,12 +538,12 @@ class _PiCommonSectionState extends State<PiCommonSection> {
       color: AppColors.textPrimary,
     );
 
-    // Totals sit under: Booking Qty (3), PI QTY (6), PI Value (7).
+    // Totals sit under: Booking Qty (4), PI QTY (7), PI Value (8).
     final values = <int, Widget>{
-      3: Text(piFmtInt(totalBooking), style: style),
-      6: Text(piFmtInt(totalPiQty), style: style),
-      7: Text(
-        piFmtMoney(totalValue),
+      4: Text(qty(sum((l) => l.bookingQty)), style: style),
+      7: Text(qty(sum((l) => l.qty)), style: style),
+      8: Text(
+        piFmtMoney(sum((l) => l.value)),
         style: style.copyWith(color: AppColors.primary),
       ),
     };
@@ -598,12 +557,12 @@ class _PiCommonSectionState extends State<PiCommonSection> {
       ),
       child: Row(
         children: [
-          // "Total" is centered over SL + Item Name.
+          // "Total" is centered over SL + Booking ID + Item Name.
           Expanded(
-            flex: f[0] + f[1],
+            flex: f[0] + f[1] + f[2],
             child: Center(child: Text('Total', style: style)),
           ),
-          for (var i = 2; i < f.length; i++)
+          for (var i = 3; i < f.length; i++)
             Expanded(
               flex: f[i],
               child: Padding(
@@ -624,30 +583,7 @@ class _PiCommonSectionState extends State<PiCommonSection> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 32,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.linesTitle,
-                    style: AppTextStyles.dropdownLabel,
-                  ),
-                ),
-                _ToolButton(
-                  icon: Icons.download_outlined,
-                  label: 'Export Invoice',
-                  onTap: widget.onExport,
-                ),
-                const SizedBox(width: 12),
-                _ToolButton(
-                  icon: Icons.print_outlined,
-                  label: 'Print Invoice',
-                  onTap: widget.onPrint,
-                ),
-              ],
-            ),
-          ),
+          Text('PI lines', style: AppTextStyles.dropdownLabel),
           const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
@@ -657,8 +593,8 @@ class _PiCommonSectionState extends State<PiCommonSection> {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                UniversalTableWidget<PiLine>(
-                  pageKey: 'pi_lines_${widget.mode.name}',
+                UniversalTableWidget<SupplierPiLine>(
+                  pageKey: widget.editable ? 'pi_lines_draft' : 'pi_lines',
                   rows: widget.lines,
                   columns: _columns(),
                   rowHeight: 44,
@@ -702,56 +638,9 @@ class _PiCommonSectionState extends State<PiCommonSection> {
             charges: charges,
             currency: _d.currency,
             editable: _draft,
-            currencyFlag: widget.currencyFlag,
-            onChanged: widget.onChargesChanged,
           ),
         ],
       ],
-    );
-  }
-}
-
-// ───────────────────────── small private parts ─────────────────────────
-
-/// Small grey "Export Invoice" / "Print Invoice" button.
-class _ToolButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  const _ToolButton({required this.icon, required this.label, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.dropdownBg,
-      borderRadius: BorderRadius.circular(4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        onTap: onTap,
-        child: Container(
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.filterButtonBorder),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: AppColors.textPrimary),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: AppTextStyles.tableData.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -966,32 +855,24 @@ class PiPageScaffold extends StatelessWidget {
   }
 }
 
-enum PiChipKind { draft, returned, approved }
-
-/// The small pill next to a page title: draft / Returned / Approved.
+/// The small pill next to a page title: draft / Submitted.
 class PiStatusChip extends StatelessWidget {
-  final PiChipKind kind;
-  const PiStatusChip({super.key, required this.kind});
+  final bool draft;
+  const PiStatusChip({super.key, required this.draft});
 
   @override
   Widget build(BuildContext context) {
-    final (label, bg, fg) = switch (kind) {
-      PiChipKind.draft => (
-        'draft',
-        AppColors.statusInDiscussionBg,
-        AppColors.statusInDiscussionText,
-      ),
-      PiChipKind.returned => (
-        'Returned',
-        AppColors.statusAtRiskBg,
-        AppColors.statusAtRiskText,
-      ),
-      PiChipKind.approved => (
-        'Approved',
-        AppColors.statusGoodBg,
-        AppColors.statusGoodText,
-      ),
-    };
+    final (label, bg, fg) = draft
+        ? (
+            'draft',
+            AppColors.statusInDiscussionBg,
+            AppColors.statusInDiscussionText,
+          )
+        : (
+            SupplierPi.submitted,
+            AppColors.statusSubmittedBg,
+            AppColors.statusSubmittedText,
+          );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -1082,8 +963,8 @@ class PiPageHeader extends StatelessWidget {
   }
 }
 
-/// Dark (#191919) or light-grey button: "Send PI", "Save as draft",
-/// "Resubmit PI", "View PO". Size comes from [Responsive.actionButtonSpec];
+/// Dark (#191919) or light-grey button: "Send PI", "Save as draft".
+/// Faded while [onTap] is null. Size comes from [Responsive.actionButtonSpec];
 /// pass [height] to override (the bottom buttons are 40).
 class PiActionButton extends StatelessWidget {
   final String label;
@@ -1106,7 +987,7 @@ class PiActionButton extends StatelessWidget {
     final spec = Responsive.actionButtonSpec(context);
     final fg = dark ? Colors.white : AppColors.textPrimary;
 
-    return Material(
+    final button = Material(
       color: dark ? AppColors.buttonBg : AppColors.buttonSecondaryBg,
       borderRadius: BorderRadius.circular(spec.borderRadius),
       child: InkWell(
@@ -1137,6 +1018,7 @@ class PiActionButton extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? Opacity(opacity: 0.4, child: button) : button;
   }
 }
 
@@ -1161,13 +1043,6 @@ class PiBottomBar extends StatelessWidget {
 
 // ───────────────────────── additional charges ─────────────────────────
 
-/// One extra charge line (freight, handling...). The page owns the list.
-class PiCharge {
-  String name;
-  double? amount;
-  PiCharge({this.name = '', this.amount});
-}
-
 String piFmtCharge(double v) => v.toStringAsFixed(2);
 
 /// "Additional Charges" card: SL, Charge Name, Value (+ currency), Action,
@@ -1177,16 +1052,12 @@ class PiAdditionalChargesCard extends StatefulWidget {
   final List<PiCharge> charges;
   final String currency;
   final bool editable;
-  final Widget? currencyFlag;
-  final VoidCallback? onChanged;
 
   const PiAdditionalChargesCard({
     super.key,
     required this.charges,
     required this.currency,
     this.editable = true,
-    this.currencyFlag,
-    this.onChanged,
   });
 
   @override
@@ -1249,10 +1120,7 @@ class _PiAdditionalChargesCardState extends State<PiAdditionalChargesCard> {
   double get _total =>
       widget.charges.fold<double>(0, (s, c) => s + (c.amount ?? 0));
 
-  void _changed() {
-    setState(() {});
-    widget.onChanged?.call();
-  }
+  void _changed() => setState(() {});
 
   void _add(int index) {
     widget.charges.insert(index + 1, PiCharge());
@@ -1287,7 +1155,7 @@ class _PiAdditionalChargesCardState extends State<PiAdditionalChargesCard> {
   Widget _currencyTag() => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      widget.currencyFlag ?? _PiFlag(currency: widget.currency, size: 16),
+      _PiFlag(currency: widget.currency, size: 16),
       const SizedBox(width: 6),
       Text(widget.currency, style: _text.copyWith(fontSize: 12)),
     ],
@@ -1327,10 +1195,7 @@ class _PiAdditionalChargesCardState extends State<PiAdditionalChargesCard> {
         controller: ctrl,
         style: _text,
         cursorColor: AppColors.primary,
-        onChanged: (v) {
-          c.name = v;
-          widget.onChanged?.call();
-        },
+        onChanged: (v) => c.name = v,
         decoration: InputDecoration(
           isDense: true,
           isCollapsed: true,
@@ -1609,13 +1474,6 @@ class _PiAdditionalChargesCardState extends State<PiAdditionalChargesCard> {
 
 // ───────────────────────── others (documents, terms, remarks) ─────────────────────────
 
-/// A file attached to a PI (shown as "Reference.pdf | 2 MB").
-class PiAttachment {
-  final String name;
-  final String sizeLabel; // e.g. '2 MB'
-  const PiAttachment({required this.name, required this.sizeLabel});
-}
-
 /// Read-only "Your signed PI and extra documents", "Term & Condition" and
 /// "Remarks to merchant" card (PI Status page).
 /// Sizes follow Figma: label 14/w500, label-to-field gap 10, sections 16 apart.
@@ -1623,20 +1481,17 @@ class PiOthersCard extends StatelessWidget {
   final List<PiAttachment> files;
   final String terms;
   final String remarks;
-  final ValueChanged<PiAttachment>? onOpenFile;
-  final ValueChanged<PiAttachment>? onDownloadFile;
+  final ValueChanged<PiAttachment> onOpenFile;
 
   const PiOthersCard({
     super.key,
     this.files = const [],
     this.terms = '',
     this.remarks = '',
-    this.onOpenFile,
-    this.onDownloadFile,
+    required this.onOpenFile,
   });
 
   static const _fieldBg = Color(0x0D000000); // 5% black, same as PI details
-  static const _pdfRed = Color(0xFFE53935);
   static const _shadow = BoxShadow(
     color: Color(0x14000000),
     offset: Offset(0, 1),
@@ -1680,70 +1535,6 @@ class PiOthersCard extends StatelessWidget {
     child: Text(text, style: _body),
   );
 
-  Widget _fileRow(PiAttachment f) {
-    final muted = _label.copyWith(
-      fontWeight: FontWeight.w400,
-      color: AppColors.textSecondary,
-    );
-
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _fieldBg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.picture_as_pdf, size: 20, color: _pdfRed),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Row(
-              children: [
-                Flexible(
-                  child: InkWell(
-                    onTap: onOpenFile == null ? null : () => onOpenFile!(f),
-                    child: Text(
-                      f.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _label.copyWith(
-                        fontWeight: FontWeight.w400,
-                        color: AppColors.primary,
-                        decoration: TextDecoration.underline,
-                        decorationColor: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 14,
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
-                  color: AppColors.textSecondary,
-                ),
-                Text(f.sizeLabel, maxLines: 1, style: muted),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Tooltip(
-            message: 'Download',
-            child: InkWell(
-              onTap: onDownloadFile == null ? null : () => onDownloadFile!(f),
-              child: const Icon(
-                Icons.file_download_outlined,
-                size: 20,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final sections = <Widget>[
@@ -1754,7 +1545,7 @@ class PiOthersCard extends StatelessWidget {
             children: [
               for (var i = 0; i < files.length; i++) ...[
                 if (i > 0) const SizedBox(height: 8),
-                _fileRow(files[i]),
+                PiFileRow(file: files[i], onOpen: () => onOpenFile(files[i])),
               ],
             ],
           ),
@@ -1791,6 +1582,64 @@ class PiOthersCard extends StatelessWidget {
 
 // ───────────────────────── documents card (Issue PI + Create Bulk PI) ─────────────────────────
 
+/// One uploaded file: its name opens it; [onRemove] takes it off the PI.
+class PiFileRow extends StatelessWidget {
+  final PiAttachment file;
+  final VoidCallback onOpen;
+  final VoidCallback? onRemove;
+
+  const PiFileRow({
+    super.key,
+    required this.file,
+    required this.onOpen,
+    this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 44,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: const Color(0x0D000000),
+      borderRadius: BorderRadius.circular(4),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Row(
+      children: [
+        const Icon(
+          Icons.description_outlined,
+          size: 20,
+          color: AppColors.primary,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: InkWell(
+            onTap: onOpen,
+            child: Text(
+              file.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.tableData.copyWith(
+                fontSize: 14,
+                color: AppColors.primary,
+                decoration: TextDecoration.underline,
+                decorationColor: AppColors.primary,
+              ),
+            ),
+          ),
+        ),
+        if (onRemove != null)
+          IconButton(
+            tooltip: 'Remove',
+            iconSize: 18,
+            onPressed: onRemove,
+            icon: const Icon(Icons.close),
+          ),
+      ],
+    ),
+  );
+}
+
 /// Upload box, "Term & Condition" and "Remarks to merchant".
 /// The page owns the two controllers and the upload action.
 class PiDocumentsCard extends StatelessWidget {
@@ -1798,6 +1647,9 @@ class PiDocumentsCard extends StatelessWidget {
   final TextEditingController remarksController;
   final VoidCallback onUpload;
   final String? uploadStatus;
+  final List<PiAttachment> files;
+  final ValueChanged<PiAttachment> onOpenFile;
+  final ValueChanged<PiAttachment> onRemoveFile;
 
   const PiDocumentsCard({
     super.key,
@@ -1805,6 +1657,9 @@ class PiDocumentsCard extends StatelessWidget {
     required this.remarksController,
     required this.onUpload,
     this.uploadStatus,
+    required this.files,
+    required this.onOpenFile,
+    required this.onRemoveFile,
   });
 
   @override
@@ -1828,6 +1683,14 @@ class PiDocumentsCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _UploadBox(onUpload: onUpload),
+          for (final f in files) ...[
+            const SizedBox(height: 8),
+            PiFileRow(
+              file: f,
+              onOpen: () => onOpenFile(f),
+              onRemove: () => onRemoveFile(f),
+            ),
+          ],
           if (uploadStatus != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -1893,7 +1756,7 @@ class _UploadBox extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Drag and drop files here or upload',
+                    'Upload your signed PI and other files',
                     style: AppTextStyles.tableData.copyWith(
                       fontSize: 14,
                       color: AppColors.primary,
@@ -1901,7 +1764,7 @@ class _UploadBox extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Accepted file type: All type',
+                    'PDF, image, Word, Excel, CSV, text or ZIP',
                     style: AppTextStyles.tableData.copyWith(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
@@ -2025,4 +1888,27 @@ class _DashedRectPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedRectPainter old) =>
       old.color != color || old.radius != radius;
+}
+/// What a PI page says instead of a PI, with one way on.
+class PiPageMessage extends StatelessWidget {
+  final String text;
+  final String action;
+  final VoidCallback onAction;
+
+  const PiPageMessage(
+    this.text, {
+    super.key,
+    required this.action,
+    required this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(text, style: AppTextStyles.sectionTitle),
+      const SizedBox(height: 12),
+      TextButton(onPressed: onAction, child: Text(action)),
+    ],
+  );
 }

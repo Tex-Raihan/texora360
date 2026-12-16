@@ -1,4 +1,3 @@
-
 import 'package:texora_supplier/portal/data/mock_active_bids.dart';
 
 enum PiCheck { ok, issue }
@@ -28,33 +27,6 @@ class PiLine {
 
   double get piValue => piQty * approvedUnitPrice;
 }
-
-class PiDetails {
-  String piNumber;
-  DateTime? piDate;
-  DateTime? validUntil;
-  String bookingId;
-  String paymentTerm;
-  String currency;
-  DateTime? deliveryDate;
-
-  PiDetails({
-    this.piNumber = '',
-    this.piDate,
-    this.validUntil,
-    this.bookingId = '',
-    this.paymentTerm = 'LC at 90 days',
-    this.currency = 'USD',
-    this.deliveryDate,
-  });
-}
-
-const List<String> piPaymentTerms = [
-  'LC at 90 days',
-  'LC at 60 days',
-  'LC at sight',
-  'TT in advance',
-];
 
 // ───────────────────────── formatting helpers ─────────────────────────
 
@@ -110,13 +82,3 @@ List<PiLine> piLinesDummy({bool allOk = false}) {
     );
   });
 }
-
-PiDetails piDetailsDummy() => PiDetails(
-  piNumber: 'PI-EIL-0318',
-  piDate: DateTime(2026, 11, 22),
-  validUntil: DateTime(2026, 12, 20),
-  bookingId: 'BKN-2464317',
-  paymentTerm: 'LC at 90 days',
-  currency: 'USD',
-  deliveryDate: DateTime(2026, 11, 30),
-);

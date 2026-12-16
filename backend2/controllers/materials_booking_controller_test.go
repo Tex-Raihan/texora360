@@ -44,7 +44,7 @@ type materialsBookingRowJSON struct {
 
 func TestMaterialsBooking_ListAndCreate(t *testing.T) {
 	router, issuer, _, event, _ := portalBidSetup(t)
-	require.NoError(t, config.DB.AutoMigrate(&models.FabricReview{}, &models.TrimsReview{}, &models.MaterialBooking{}))
+	require.NoError(t, config.DB.AutoMigrate(&models.FabricReview{}, &models.TrimsReview{}))
 	staff := router.Group("")
 	staff.Use(authz.AuthMiddleware(issuer), authz.DenyRole(rbac.RoleSupplier))
 	controllers.MountMaterialsBooking(staff)

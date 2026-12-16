@@ -63,6 +63,11 @@ type portalBookingRow struct {
 	Status           string     `json:"status"`
 	RejectReason     string     `json:"rejectReason"`
 	RespondedAt      *time.Time `json:"respondedAt"`
+	// The PI the booking is on (supplier_portal_pi_controller.go), if any.
+	PiID          *uint      `json:"piId"`
+	PiNumber      string     `json:"piNumber"`
+	PiStatus      string     `json:"piStatus"`
+	PiSubmittedAt *time.Time `json:"piSubmittedAt"`
 }
 
 var portalMaterialBookingListSpec = listquery.RowSpec[portalBookingRow]{
@@ -110,13 +115,17 @@ func portalBookingRows(db *gorm.DB, supplierID uint, id *uint) ([]portalBookingR
 		Select(`b.id, b.booking_no, event.code AS bid_id, sheet.buyer, sheet.style, orderbook.factory,
 			item.category, item.usn, item.item_name, b.qty, b.unit, b.unit_price, b.value, b.currency,
 			b.payment_term, b.delivery_location, b.partial_delivery, b.transport_mode, b.delivery_date,
-			b.created_at AS booked_at, b.status, b.reject_reason, b.responded_at`).
+			b.created_at AS booked_at, b.status, b.reject_reason, b.responded_at,
+			spi.id AS pi_id, COALESCE(spi.pi_number, '') AS pi_number, COALESCE(spi.status, '') AS pi_status,
+			spi.submitted_at AS pi_submitted_at`).
 		Joins("JOIN items AS item ON item.id = b.item_id").
 		Joins("JOIN cost_sheets AS sheet ON sheet.id = b.cost_sheet_id").
 		Joins("LEFT JOIN orderbook AS orderbook ON orderbook.id = sheet.order_book_id").
 		Joins("LEFT JOIN bid_quotation_awards AS award ON award.id = b.bid_quotation_award_id").
 		Joins("LEFT JOIN bid_quotations AS quotation ON quotation.id = award.bid_quotation_id").
 		Joins("LEFT JOIN bidding_events AS event ON event.id = quotation.bidding_event_id").
+		Joins("LEFT JOIN supplier_pi_lines AS pi_line ON pi_line.material_booking_id = b.id").
+		Joins("LEFT JOIN supplier_pis AS spi ON spi.id = pi_line.supplier_pi_id").
 		Where("b.deleted_at IS NULL AND b.supplier_id = ?", supplierID).
 		Order("b.created_at DESC, b.id DESC")
 	if id != nil {
@@ -127,6 +136,7 @@ func portalBookingRows(db *gorm.DB, supplierID uint, id *uint) ([]portalBookingR
 	}
 	for i := range rows {
 		rows[i].Category = sourcing.SectionLabel(rows[i].Category)
+		rows[i].PiStatus = portalPiStatus(rows[i].PiStatus)
 		switch rows[i].Status {
 		case models.MaterialBookingStatusWaitingSupplier:
 			rows[i].Status = portalBookingWaiting

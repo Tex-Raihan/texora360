@@ -141,10 +141,11 @@ class _BookingListDetailsPageState extends State<BookingListDetailsPage> {
       iconAsset: _iconOrderReceived,
       reached: true,
     ),
-    const SupplierWorkflowStep(
+    SupplierWorkflowStep(
       title: 'PI Submission',
-      subtitle: '-',
+      subtitle: SupplierBooking.formatDate(b.piSubmittedAt),
       iconAsset: _iconPiSubmission,
+      reached: b.piSubmittedAt != null,
     ),
     const SupplierWorkflowStep(
       title: 'PO received',
@@ -316,6 +317,22 @@ class _TopBar extends StatelessWidget {
   static const Color _red = Color(0xFFFF0000);
   static const Color _dark = Color(0xFF191919);
 
+  /// Issues the confirmed booking's PI, or opens the one it is on.
+  Widget _piButton(BuildContext context) {
+    final (label, location) = booking.piId == null
+        ? ('Issue PI', '${SupplierPaths.issuePi}?booking=${booking.id}')
+        : booking.piSubmittedAt == null
+        ? ('Continue PI', '${SupplierPaths.issuePi}?pi=${booking.piId}')
+        : ('View PI', '${SupplierPaths.piStatus}?pi=${booking.piId}');
+    return _ActionButton(
+      label: label,
+      width: 130,
+      hPad: 16,
+      color: _dark,
+      onPressed: () => context.go(location),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = Responsive.isMobile(context);
@@ -365,7 +382,7 @@ class _TopBar extends StatelessWidget {
             enabled: enabled,
             onPressed: onAccept,
           ),
-        ] else
+        ] else ...[
           Text(
             booking.status,
             style: AppTextStyles.tableData.copyWith(
@@ -374,6 +391,8 @@ class _TopBar extends StatelessWidget {
               color: supplierBookingStatusColor(booking.status),
             ),
           ),
+          if (booking.isConfirmed) _piButton(context),
+        ],
         const NotificationIconButton(hasUnread: true),
         const ChatIconButton(hasUnread: true),
       ],

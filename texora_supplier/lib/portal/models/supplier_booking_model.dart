@@ -25,6 +25,9 @@ class SupplierBooking {
     required this.status,
     required this.rejectReason,
     required this.respondedAt,
+    required this.piId,
+    required this.piStatus,
+    required this.piSubmittedAt,
   });
 
   static const waiting = 'Waiting for Confirmation';
@@ -55,7 +58,13 @@ class SupplierBooking {
   final String rejectReason;
   final DateTime? respondedAt;
 
+  /// The PI it is on (null without one), and when that was sent.
+  final int? piId;
+  final String piStatus;
+  final DateTime? piSubmittedAt;
+
   bool get isWaiting => status == waiting;
+  bool get isConfirmed => status == confirmed;
 
   factory SupplierBooking.fromJson(Map<String, dynamic> json) {
     String text(String key) => json[key] as String? ?? '';
@@ -86,6 +95,9 @@ class SupplierBooking {
       status: text('status'),
       rejectReason: text('rejectReason'),
       respondedAt: date('respondedAt'),
+      piId: (json['piId'] as num?)?.toInt(),
+      piStatus: text('piStatus'),
+      piSubmittedAt: date('piSubmittedAt'),
     );
   }
 

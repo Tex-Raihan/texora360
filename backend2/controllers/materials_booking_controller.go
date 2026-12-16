@@ -68,8 +68,11 @@ type materialsBookingEntry struct {
 	DeliveryDate     string  `json:"deliveryDate"`
 	Status           string  `json:"status"`
 	RejectReason     string  `json:"rejectReason"`
-	CreatedByName    string  `json:"createdByName"`
-	CreatedAt        string  `json:"createdAt"`
+	// The PI the supplier submitted for it, "" / null until then.
+	PiNumber      string     `json:"piNumber"`
+	PiSubmittedAt *time.Time `json:"piSubmittedAt"`
+	CreatedByName string     `json:"createdByName"`
+	CreatedAt     string     `json:"createdAt"`
 }
 
 // materialsBookingRow is one line of the Materials Booking page.
@@ -447,7 +450,43 @@ func materialsBookingRows(db *gorm.DB, sheetIDs []uint, itemID *uint, withBookin
 		applyBookings(&row, bookingsByItem[l.ItemID], withBookings)
 		rows = append(rows, row)
 	}
+	if withBookings {
+		return rows, attachSubmittedPis(db, rows)
+	}
 	return rows, nil
+}
+
+// attachSubmittedPis fills the bookings' PI (models/supplier_pi.go). A
+// draft PI is left out: only its supplier sees it.
+func attachSubmittedPis(db *gorm.DB, rows []materialsBookingRow) error {
+	byID := map[uint]*materialsBookingEntry{}
+	ids := []uint{}
+	for i := range rows {
+		for j := range rows[i].Bookings {
+			b := &rows[i].Bookings[j]
+			byID[b.ID] = b
+			ids = append(ids, b.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var pis []struct {
+		BookingID   uint
+		PiNumber    string
+		SubmittedAt *time.Time
+	}
+	if err := db.Table("supplier_pi_lines AS l").
+		Select("l.material_booking_id AS booking_id, spi.pi_number, spi.submitted_at").
+		Joins("JOIN supplier_pis AS spi ON spi.id = l.supplier_pi_id").
+		Where("l.material_booking_id IN ? AND spi.status <> ?", ids, models.SupplierPIStatusDraft).
+		Scan(&pis).Error; err != nil {
+		return err
+	}
+	for _, pi := range pis {
+		byID[pi.BookingID].PiNumber, byID[pi.BookingID].PiSubmittedAt = pi.PiNumber, pi.SubmittedAt
+	}
+	return nil
 }
 
 // cadFigures is the consumption and wastage % CAD approved for a line.

@@ -33,7 +33,6 @@ import 'package:texora_supplier/portal/pages/pi_submission_list/pi_status_page.d
 import 'package:texora_supplier/portal/pages/pi_submission_list/issue_pi_page.dart';
 import 'package:texora_supplier/portal/pages/po_list/po_details_page.dart';
 import 'package:texora_supplier/portal/pages/po_list/po_list_page.dart';
-import 'package:texora_supplier/portal/pages/pi_submission_list/create_bulk_pi_page.dart';
 /// The supplier app: its routes, opening on the landing page.
 final GoRouter supplierRouter = GoRouter(
   initialLocation: SupplierPaths.landing,
@@ -183,17 +182,24 @@ final List<RouteBase> supplierRoutes = [
   // Opened from the Action column / row click; same sidebar entry as the list.
   _portal(
     SupplierPaths.issuePi,
-    (state) => IssuePiPage(bookingId: state.uri.queryParameters['id']),
+    (state) => IssuePiPage(
+      key: ValueKey(state.uri),
+      bookingId: int.tryParse(state.uri.queryParameters['booking'] ?? ''),
+      piId: int.tryParse(state.uri.queryParameters['pi'] ?? ''),
+    ),
     navCode: 'snav_pi_submission',
   ),
   _portal(
     SupplierPaths.piStatus,
-    (state) => PiStatusPage(bookingId: state.uri.queryParameters['id']),
+    (state) => PiStatusPage(
+      key: ValueKey(state.uri),
+      piId: int.tryParse(state.uri.queryParameters['pi'] ?? ''),
+    ),
     navCode: 'snav_pi_submission',
   ),
    _portal(
     SupplierPaths.createBulkPi,
-    (state) => const CreateBulkPiPage(),
+    (state) => const IssuePiPage(),
     navCode: 'snav_pi_submission',
   ),
   _portal(

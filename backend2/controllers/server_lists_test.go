@@ -377,58 +377,6 @@ func TestServerLists_ApprovedItemsListsTheApprovedSheetsLines(t *testing.T) {
 	assert.Equal(t, 2.0, page.Items[1].CostPrice)
 }
 
-func TestPortalPiListShowsEachBookingsPi(t *testing.T) {
-	router, _, _, event, asSupplier := portalBidSetup(t)
-	approvedAt := time.Date(2026, 8, 2, 10, 0, 0, 0, time.UTC)
-	quotation := models.BidQuotation{
-		BiddingEventID: event.ID, Code: "PQ-0001", Status: models.BidQuotationStatusApproved,
-		Currency: "USD", ApprovedAt: &approvedAt,
-	}
-	require.NoError(t, config.DB.Create(&quotation).Error)
-	var first models.Item
-	require.NoError(t, config.DB.Order("id asc").First(&first).Error)
-	seedLine(t, first.CostSheetID, "trim", "T1-PIPI", "Button", 12, 0.1, true)
-	var items []models.Item
-	require.NoError(t, config.DB.Order("id asc").Limit(2).Find(&items).Error)
-	require.Len(t, items, 2)
-	for _, item := range items {
-		award := models.BidQuotationAward{BidQuotationID: quotation.ID, ItemID: item.ID, SupplierID: 1,
-			SupplierName: "Etasia", Qty: 6, ApprovedPrice: 1.5, Value: 9}
-		require.NoError(t, config.DB.Create(&award).Error)
-	}
-	supplierID := uint(1)
-	require.NoError(t, config.DB.Create(&models.PI{SupplierID: &supplierID, ItemID: items[0].ID,
-		PINumber: "PI-0001", USNValue: items[0].Usn, SupplierName: "Etasia", Status: "approved"}).Error)
-
-	type row struct {
-		BookingID string `json:"bookingId"`
-		PiNumber  string `json:"piNumber"`
-		PiStatus  string `json:"piStatus"`
-	}
-	read := func(query url.Values) listquery.Page[row] {
-		t.Helper()
-		w := sapDo(t, router, asSupplier(etasiaUser, http.MethodGet,
-			"/supplier-portal/pi-submissions/list?"+query.Encode(), nil), http.StatusOK)
-		var page listquery.Page[row]
-		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &page))
-		return page
-	}
-	page := read(url.Values{})
-	require.Len(t, page.Items, 2)
-	statuses := map[string]string{}
-	for _, r := range page.Items {
-		statuses[r.PiStatus] = r.PiNumber
-	}
-	assert.Equal(t, map[string]string{"Approved": "PI-0001", "Pending PI": ""}, statuses)
-
-	// The Status column filters on the server, "filtered from" the whole list.
-	page = read(url.Values{"filters": {`[{"col":"piStatus","values":["Pending PI"]}]`}})
-	require.Len(t, page.Items, 1)
-	assert.Equal(t, "", page.Items[0].PiNumber)
-	assert.EqualValues(t, 2, page.UnfilteredCount)
-	assert.True(t, page.Filtered)
-}
-
 func TestServerLists_MaterialsBookingAndPiManagementCoverEverySupplier(t *testing.T) {
 	router, issuer, _, event, _ := portalBidSetup(t)
 	approvedAt := time.Date(2026, 8, 2, 10, 0, 0, 0, time.UTC)
