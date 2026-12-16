@@ -16,13 +16,30 @@ import "time"
 // what PI Management and the other staff pages read; those carry this PI's
 // id in PIID and the supplier's in SupplierID.
 //
-// Both tables are created by AutoMigrate (config/database.go): new tables
+// Audit, then the CEO, approve a submitted PI or return it with a reason
+// (controllers/supplier_pi_approval_controller.go). A returned one is
+// corrected and submitted again by whoever made it, the supplier or a
+// merchandiser, and starts over at Audit.
+//
+// The tables are created by AutoMigrate (config/database.go): new tables
 // with nothing to back-fill and no down path.
 
 // SupplierPI.Status values, in the system's number_prefix_name style.
 const (
-	SupplierPIStatusDraft     = "7200_spi_draft"
-	SupplierPIStatusSubmitted = "7210_spi_submitted"
+	SupplierPIStatusDraft      = "7200_spi_draft"
+	SupplierPIStatusSubmitted  = "7210_spi_submitted" // waiting for Audit
+	SupplierPIStatusPendingCEO = "7220_spi_pending_ceo"
+	SupplierPIStatusApproved   = "7230_spi_approved"
+	SupplierPIStatusReturned   = "7240_spi_returned"
+)
+
+// SupplierPIStep.Action values.
+const (
+	SupplierPIActionSubmit       = "submit"
+	SupplierPIActionAuditApprove = "audit_approve"
+	SupplierPIActionAuditReturn  = "audit_return"
+	SupplierPIActionCeoApprove   = "ceo_approve"
+	SupplierPIActionCeoReturn    = "ceo_return"
 )
 
 // SupplierPI.ReceivedVia values: how a PI a merchandiser entered came in.
@@ -71,6 +88,9 @@ type SupplierPI struct {
 	Remarks   string               `json:"remarks" gorm:"type:text"`
 
 	SubmittedAt *time.Time `json:"submittedAt"`
+	// Revision counts the submissions, so that a decision is only taken on
+	// the one its maker was looking at.
+	Revision int `json:"revision" gorm:"not null;default:0"`
 
 	// Only on a PI a merchandiser entered; both "" on one from the portal.
 	ReceivedVia  string `json:"receivedVia" gorm:"size:20;not null;default:''"`
@@ -98,3 +118,17 @@ type SupplierPILine struct {
 }
 
 func (SupplierPILine) TableName() string { return "supplier_pi_lines" }
+
+// SupplierPIStep is one thing that happened to a PI: a submission, or an
+// approval or return with its comment. Rows are only ever added.
+type SupplierPIStep struct {
+	ID           uint      `json:"id" gorm:"primaryKey"`
+	SupplierPIID uint      `json:"supplierPiId" gorm:"column:supplier_pi_id;not null;index"`
+	Action       string    `json:"action" gorm:"size:30;not null"`
+	Comment      string    `json:"comment" gorm:"type:text;not null;default:''"`
+	ByName       string    `json:"byName" gorm:"size:150"`
+	ByRole       string    `json:"byRole" gorm:"size:100"`
+	At           time.Time `json:"at" gorm:"not null"`
+}
+
+func (SupplierPIStep) TableName() string { return "supplier_pi_steps" }

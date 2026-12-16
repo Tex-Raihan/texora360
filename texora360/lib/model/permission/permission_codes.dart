@@ -102,6 +102,13 @@ abstract final class PermissionCodes {
   static const poCeoApprove = 'po_ceo_approve';
   static const poCeoReject = 'po_ceo_reject';
 
+  /// Audit's, then the CEO's, decision on a supplier's PI (backend2
+  /// pi:audit.approve and so on).
+  static const piAuditApprove = 'pi_audit_approve';
+  static const piAuditReturn = 'pi_audit_return';
+  static const piCeoApprove = 'pi_ceo_approve';
+  static const piCeoReturn = 'pi_ceo_return';
+
   /// The approve / reject code for a PO waiting at [status]'s stage.
   static String poApproveCodeFor(String status) =>
       status == '2925_po_pending_ceo' ? poCeoApprove : poAuditApprove;
@@ -252,6 +259,10 @@ const Map<String, String> permissionCodeNames = {
   PermissionCodes.poAuditReject: 'Can reject a PO or a PO edit request?',
   PermissionCodes.poCeoApprove: 'Can CEO approve a PO (after Audit)?',
   PermissionCodes.poCeoReject: 'Can CEO reject a PO (after Audit)?',
+  PermissionCodes.piAuditApprove: "Can Audit approve a supplier's PI?",
+  PermissionCodes.piAuditReturn: "Can Audit return a supplier's PI?",
+  PermissionCodes.piCeoApprove: "Can CEO approve a supplier's PI (after Audit)?",
+  PermissionCodes.piCeoReturn: "Can CEO return a supplier's PI (after Audit)?",
   PermissionCodes.opManageBlockCapacity: 'Can add or edit block capacity?',
   PermissionCodes.opConfirmOrder: 'Can confirm a projected order?',
   PermissionCodes.opCreateProjection: 'Can add a projection?',

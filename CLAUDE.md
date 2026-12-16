@@ -99,7 +99,10 @@ it two items (the zipper and the woven label), so a booking made for them can be
 confirmed or rejected in the supplier app's Order List, and then have its PI
 sent from PI Submission. Uploading a PI document does not work locally, because
 the Firebase key is a dummy. Staff enter a PI that came by email or from the
-supplier's own ERP on PI Management > Add PI, with or without a booking.
+supplier's own ERP on PI Management > Add PI, with or without a booking. Audit,
+then the CEO, approve or return PIs on PI Approvals; ADMIN can't.
+`.local/seed_approvers.sql` makes a local login for each. To use one next to
+another staff login, run a second staff app on port 8083.
 
 ## Checks
 

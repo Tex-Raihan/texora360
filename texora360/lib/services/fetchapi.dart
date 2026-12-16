@@ -1809,10 +1809,11 @@ class FetchApi {
   }
 
   /// GET /supplier-pis/awaiting — what a supplier's PI can be entered for.
-  Future<List<AwaitingPi>> fetchAwaitingPis() async {
+  /// With [piId] also what that PI is for, to correct it.
+  Future<List<AwaitingPi>> fetchAwaitingPis({int? piId}) async {
     final response = await _authorizedRequest(
       'GET',
-      apiUri('/supplier-pis/awaiting'),
+      apiUri('/supplier-pis/awaiting${piId == null ? '' : '?pi=$piId'}'),
     );
     return [
       for (final row in _decodeOrThrow(response) as List)
@@ -1829,6 +1830,48 @@ class FetchApi {
       body: jsonEncode(pi),
     );
     return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
+  /// PUT /supplier-pis/:id — corrects an entered PI that was returned, and
+  /// submits it again.
+  Future<Map<String, dynamic>> updateSupplierPi(
+    int id,
+    Map<String, dynamic> pi,
+  ) async {
+    final response = await _authorizedRequest(
+      'PUT',
+      apiUri('/supplier-pis/$id'),
+      headers: _jsonHeaders,
+      body: jsonEncode(pi),
+    );
+    return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
+  /// GET /supplier-pis/approvals — the PIs waiting for the caller (Audit or
+  /// the CEO), oldest first.
+  Future<List<Map<String, dynamic>>> fetchPiApprovals() async {
+    final response = await _authorizedRequest(
+      'GET',
+      apiUri('/supplier-pis/approvals'),
+    );
+    return (_decodeOrThrow(response) as List).cast<Map<String, dynamic>>();
+  }
+
+  /// POST /supplier-pis/:id/[path] — approves or returns a PI; [path] is the
+  /// PI's approvePath or returnPath, [revision] the one the caller saw.
+  Future<void> decideSupplierPi(
+    int id,
+    String path, {
+    required int revision,
+    String comment = '',
+  }) async {
+    final response = await _authorizedRequest(
+      'POST',
+      apiUri('/supplier-pis/$id/$path'),
+      headers: _jsonHeaders,
+      body: jsonEncode({'revision': revision, 'comment': comment}),
+    );
+    _decodeOrThrow(response);
   }
 
   /// GET /supplier-pis/:id — a submitted PI, for staff.

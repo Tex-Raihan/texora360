@@ -30,7 +30,7 @@ import (
 //	GET  /supplier-portal/pi-submissions/bookings   confirmed bookings still without a PI
 //	POST /supplier-portal/pi-submissions            saves a new PI: a draft, or submitted with "submit": true
 //	GET  /supplier-portal/pi-submissions/:id
-//	PUT  /supplier-portal/pi-submissions/:id        saves (and may submit) a draft
+//	PUT  /supplier-portal/pi-submissions/:id        saves (and may submit) a draft, or a PI that was returned
 //
 // Staff read a submitted PI at GET /supplier-pis/:id, and enter one that came
 // outside the portal at POST /supplier-pis (staff_pi_controller.go).
@@ -40,14 +40,25 @@ const (
 	portalPiPending   = "Pending PI"
 	portalPiDraft     = "Draft"
 	portalPiSubmitted = "Submitted"
+	portalPiReturned  = "Returned"
+	portalPiApproved  = "Approved"
 )
 
-func portalPiStatus(status string) string {
+// portalPiStatus is a PI's status for its supplier, which is not told whose
+// desk it is on. The return of a PI staff entered (receivedVia) is theirs to
+// deal with, so that one still reads Submitted.
+func portalPiStatus(status, receivedVia string) string {
 	switch status {
 	case "":
 		return portalPiPending
 	case models.SupplierPIStatusDraft:
 		return portalPiDraft
+	case models.SupplierPIStatusApproved:
+		return portalPiApproved
+	case models.SupplierPIStatusReturned:
+		if receivedVia == "" {
+			return portalPiReturned
+		}
 	}
 	return portalPiSubmitted
 }
@@ -179,6 +190,7 @@ func GetMyPiBookings(c *gin.Context) {
 // supplierPiLine is one booking on a PI (or one that can go on it, when
 // Qty is the whole booking).
 type supplierPiLine struct {
+	ItemID       uint    `json:"itemId"`
 	BookingID    uint    `json:"bookingId"`
 	BookingNo    string  `json:"bookingNo"`
 	ItemName     string  `json:"itemName"`
@@ -195,10 +207,14 @@ type supplierPiLine struct {
 	// On a saved PI's lines only.
 	PiItemName    string  `json:"piItemName"`
 	ApprovedPrice float64 `json:"approvedPrice"`
+	// OverRequiredQty is how far all that is booked or on a PI goes over
+	// what the item needs. For staff only.
+	OverRequiredQty float64 `json:"overRequiredQty"`
 }
 
 type supplierPiJSON struct {
 	ID           uint                        `json:"id"`
+	SupplierID   uint                        `json:"supplierId"`
 	PiNumber     string                      `json:"piNumber"`
 	SupplierName string                      `json:"supplierName"`
 	Status       string                      `json:"status"`
@@ -221,11 +237,29 @@ type supplierPiJSON struct {
 	ReceivedVia  string `json:"receivedVia"`
 	ReceivedDate string `json:"receivedDate"`
 	EnteredBy    string `json:"enteredBy"`
+	// ReturnReason is why a Returned PI was returned.
+	ReturnReason string `json:"returnReason"`
+	// For staff only (supplier_pi_approval_controller.go).
+	*supplierPiReview
 }
 
+// writeSupplierPi answers pi as its supplier sees it.
 func writeSupplierPi(c *gin.Context, status int, pi models.SupplierPI) {
+	out, err := supplierPiView(config.DB, pi)
+	if err == nil && out.Status == portalPiReturned {
+		out.ReturnReason, err = piReturnReason(config.DB, pi.ID)
+	}
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	c.JSON(status, out)
+}
+
+func supplierPiView(db *gorm.DB, pi models.SupplierPI) (supplierPiJSON, error) {
 	out := supplierPiJSON{
-		ID: pi.ID, PiNumber: pi.PINumber, SupplierName: pi.SupplierName, Status: portalPiStatus(pi.Status),
+		ID: pi.ID, SupplierID: pi.SupplierID, PiNumber: pi.PINumber, SupplierName: pi.SupplierName,
+		Status: portalPiStatus(pi.Status, pi.ReceivedVia),
 		PiDate: pi.PIDate, ValidUntil: pi.ValidUntil, DeliveryDate: pi.DeliveryDate,
 		PaymentTerm: pi.PaymentTerm, Currency: pi.Currency, Terms: pi.Terms, Remarks: pi.Remarks,
 		Charges: pi.Charges, Documents: pi.Documents, Lines: []supplierPiLine{},
@@ -241,8 +275,8 @@ func writeSupplierPi(c *gin.Context, status int, pi models.SupplierPI) {
 	if out.Documents == nil {
 		out.Documents = []models.SupplierPIDocument{}
 	}
-	err := config.DB.Table("supplier_pi_lines AS l").
-		Select(`COALESCE(b.id, 0) AS booking_id, COALESCE(b.booking_no, '') AS booking_no,
+	err := db.Table("supplier_pi_lines AS l").
+		Select(`l.item_id, COALESCE(b.id, 0) AS booking_id, COALESCE(b.booking_no, '') AS booking_no,
 			item.item_name, item.usn, sheet.buyer, COALESCE(b.qty, 0) AS booking_qty,
 			COALESCE(b.unit, item.um) AS unit, l.unit_price, ? AS currency,
 			COALESCE(b.payment_term, '') AS payment_term, COALESCE(b.delivery_date, '') AS required_date,
@@ -251,11 +285,7 @@ func writeSupplierPi(c *gin.Context, status int, pi models.SupplierPI) {
 		Joins("JOIN items AS item ON item.id = l.item_id").
 		Joins("JOIN cost_sheets AS sheet ON sheet.id = item.cost_sheet_id").
 		Where("l.supplier_pi_id = ?", pi.ID).Order("l.id").Scan(&out.Lines).Error
-	if err != nil {
-		writeServiceError(c, err)
-		return
-	}
-	c.JSON(status, out)
+	return out, err
 }
 
 // supplierPiParam is the PI's :id; a 400 is written when it is not one.
@@ -304,7 +334,7 @@ func GetSupplierPi(c *gin.Context) {
 		writeServiceError(c, err)
 		return
 	}
-	writeSupplierPi(c, http.StatusOK, pi)
+	writeStaffPi(c, http.StatusOK, pi)
 }
 
 // ── Saving ──────────────────────────────────────────────────────────────
@@ -468,7 +498,7 @@ func roundPi(v float64) float64 { return math.Round(v*1e4) / 1e4 }
 // PostMyPi saves a new PI.
 func PostMyPi(c *gin.Context) { saveMyPi(c, 0) }
 
-// PutMyPi saves a draft again.
+// PutMyPi saves a draft, or a returned PI, again.
 func PutMyPi(c *gin.Context) {
 	if id, ok := supplierPiParam(c); ok {
 		saveMyPi(c, id)
@@ -534,7 +564,8 @@ func storeSupplierPi(tx *gorm.DB, claims *authn.Claims, me portalBidder, id uint
 			Where("id = ? AND supplier_id = ?", id, me.ID).Take(&pi).Error; err != nil {
 			return pi, err
 		}
-		if pi.Status != models.SupplierPIStatusDraft {
+		returned := pi.Status == models.SupplierPIStatusReturned && pi.ReceivedVia == ""
+		if pi.Status != models.SupplierPIStatusDraft && !returned {
 			return pi, piConflict("already_submitted", "this PI has already been sent")
 		}
 	}
@@ -585,17 +616,17 @@ func storeSupplierPi(tx *gorm.DB, claims *authn.Claims, me portalBidder, id uint
 	if err := checkPiNumberFree(tx, me.ID, req.PiNumber, id); err != nil {
 		return pi, err
 	}
-	if err := checkPiDocuments(tx, claims.UserID, req.Documents); err != nil {
+	if err := checkPiDocuments(tx, claims.UserID, req.Documents, pi.Documents); err != nil {
 		return pi, err
 	}
 
 	pi.SupplierID, pi.SupplierName, pi.Currency = me.ID, me.Name, currency
 	req.piFields.fill(&pi, linesValue)
 	pi.UpdatedByName, pi.UpdatedByRole = claims.Name, claims.Role
-	pi.Status = models.SupplierPIStatusDraft
 	if req.Submit {
-		now := time.Now()
-		pi.Status, pi.SubmittedAt = models.SupplierPIStatusSubmitted, &now
+		submitPi(&pi)
+	} else if id == 0 {
+		pi.Status = models.SupplierPIStatusDraft
 	}
 	if id == 0 {
 		pi.OUId, pi.OUName, pi.OUGid = claims.UserID, claims.Name, claims.GroupID
@@ -667,12 +698,16 @@ func checkPiNumberFree(tx *gorm.DB, supplierID uint, number string, piID uint) e
 	return nil
 }
 
-// checkPiDocuments refuses a file that userID did not upload: staff open
-// these links, so a supplier can't put any address it likes there.
-func checkPiDocuments(tx *gorm.DB, userID uint, docs []models.SupplierPIDocument) error {
+// checkPiDocuments refuses a file that userID did not upload, unless the PI
+// had it already: staff open these links, so a supplier can't put any address
+// it likes there.
+func checkPiDocuments(tx *gorm.DB, userID uint, docs, had []models.SupplierPIDocument) error {
 	urls := map[string]bool{}
 	for _, d := range docs {
 		urls[d.URL] = true
+	}
+	for _, d := range had {
+		delete(urls, d.URL)
 	}
 	if len(urls) == 0 {
 		return nil
@@ -695,9 +730,25 @@ func checkPiDocuments(tx *gorm.DB, userID uint, docs []models.SupplierPIDocument
 // piItem is what a PI record holds of its item.
 type piItem struct{ Usn, OrderNo, Unit string }
 
-// recordSupplierPi writes the submitted PI's models.PI records, one per
-// item: two lines of one item are one record, as that table allows.
+// submitPi puts pi in Audit's queue.
+func submitPi(pi *models.SupplierPI) {
+	now := time.Now()
+	pi.Status, pi.SubmittedAt = models.SupplierPIStatusSubmitted, &now
+	pi.Revision++
+}
+
+// recordSupplierPi notes the submission and writes the PI's models.PI
+// records, in place of those of an earlier submission. There is one per item:
+// two lines of one item are one record, as that table allows.
 func recordSupplierPi(tx *gorm.DB, claims *authn.Claims, pi models.SupplierPI, lines []models.SupplierPILine, items map[uint]piItem) error {
+	if err := addPiStep(tx, claims, pi.ID, models.SupplierPIActionSubmit, "", *pi.SubmittedAt); err != nil {
+		return err
+	}
+	// For good: the table's unique index counts soft-deleted records too.
+	if err := tx.Unscoped().Where("pi_id = ? AND supplier_id = ?", pi.ID, pi.SupplierID).
+		Delete(&models.PI{}).Error; err != nil {
+		return err
+	}
 	urls := make([]string, len(pi.Documents))
 	for i, d := range pi.Documents {
 		urls[i] = d.URL

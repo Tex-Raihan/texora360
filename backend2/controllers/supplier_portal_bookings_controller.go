@@ -67,6 +67,7 @@ type portalBookingRow struct {
 	PiID          *uint      `json:"piId"`
 	PiNumber      string     `json:"piNumber"`
 	PiStatus      string     `json:"piStatus"`
+	PiReceivedVia string     `json:"-"`
 	PiSubmittedAt *time.Time `json:"piSubmittedAt"`
 }
 
@@ -117,6 +118,7 @@ func portalBookingRows(db *gorm.DB, supplierID uint, id *uint) ([]portalBookingR
 			b.payment_term, b.delivery_location, b.partial_delivery, b.transport_mode, b.delivery_date,
 			b.created_at AS booked_at, b.status, b.reject_reason, b.responded_at,
 			spi.id AS pi_id, COALESCE(spi.pi_number, '') AS pi_number, COALESCE(spi.status, '') AS pi_status,
+			COALESCE(spi.received_via, '') AS pi_received_via,
 			spi.submitted_at AS pi_submitted_at`).
 		Joins("JOIN items AS item ON item.id = b.item_id").
 		Joins("JOIN cost_sheets AS sheet ON sheet.id = b.cost_sheet_id").
@@ -136,7 +138,7 @@ func portalBookingRows(db *gorm.DB, supplierID uint, id *uint) ([]portalBookingR
 	}
 	for i := range rows {
 		rows[i].Category = sourcing.SectionLabel(rows[i].Category)
-		rows[i].PiStatus = portalPiStatus(rows[i].PiStatus)
+		rows[i].PiStatus = portalPiStatus(rows[i].PiStatus, rows[i].PiReceivedVia)
 		switch rows[i].Status {
 		case models.MaterialBookingStatusWaitingSupplier:
 			rows[i].Status = portalBookingWaiting

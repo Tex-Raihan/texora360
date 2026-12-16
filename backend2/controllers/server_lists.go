@@ -1097,7 +1097,8 @@ type piListRow struct {
 	Status       string  `json:"status"`
 	// SupplierPiID is the PI a supplier submitted in its portal
 	// (GET /supplier-pis/:id); null on a record staff made.
-	SupplierPiID *uint `json:"supplierPiId"`
+	SupplierPiID     *uint  `json:"supplierPiId"`
+	SupplierPiStatus string `json:"-"`
 }
 
 var piListSpec = listquery.RowSpec[piListRow]{
@@ -1133,7 +1134,8 @@ func loadPiList(c *gin.Context, _ bool) ([]piListRow, bool) {
 			item.category AS category, sheet.buyer AS buyer, sheet.order_no AS cs_number,
 			pi.pi_type AS pi_type, pi.all_pi_qty AS qty, pi.um AS unit, pi.currency AS currency,
 			pi.all_pi_value AS value, pi.submit_date AS submit_date,
-			pi.approve_date AS approve_date, pi.status AS status, spi.id AS supplier_pi_id`).
+			pi.approve_date AS approve_date, pi.status AS status, spi.id AS supplier_pi_id,
+			spi.status AS supplier_pi_status`).
 		Joins("LEFT JOIN supplier_pis AS spi ON spi.id = pi.pi_id AND spi.supplier_id = pi.supplier_id").
 		Joins("LEFT JOIN items AS item ON item.id = pi.item_id AND item.deleted_at IS NULL").
 		Joins("LEFT JOIN cost_sheets AS sheet ON sheet.id = item.cost_sheet_id AND sheet.deleted_at IS NULL").
@@ -1145,6 +1147,10 @@ func loadPiList(c *gin.Context, _ bool) ([]piListRow, bool) {
 		return nil, false
 	}
 	for i := range rows {
+		if rows[i].SupplierPiID != nil {
+			// The PI itself says where it stands, not the record's copy.
+			rows[i].Status = staffPiStatus(rows[i].SupplierPiStatus)
+		}
 		rows[i].Category = sourcing.SectionLabel(rows[i].Category)
 	}
 	return rows, true

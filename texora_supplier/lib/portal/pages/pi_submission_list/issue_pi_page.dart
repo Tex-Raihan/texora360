@@ -9,8 +9,8 @@ import 'package:texora_supplier/portal/models/supplier_pi_model.dart';
 import 'package:texora_supplier/portal/widgets/pi_common_section.dart';
 import 'package:texora_supplier/supplier_paths.dart';
 
-/// The PI form: a new PI for one booking ([bookingId]), a saved draft
-/// ([piId]), or with neither a new bulk PI whose bookings are picked here.
+/// The PI form: a new PI for one booking ([bookingId]), a saved draft or a
+/// returned PI ([piId]), or with neither a new bulk PI whose bookings are picked here.
 /// The server checks what a PI needs; its message is shown as it is.
 class IssuePiPage extends StatefulWidget {
   const IssuePiPage({super.key, this.bookingId, this.piId, this.api});
@@ -44,6 +44,10 @@ class _IssuePiPageState extends State<IssuePiPage> {
   final _terms = TextEditingController();
   final _remarks = TextEditingController();
 
+  /// Draft until the PI was returned.
+  String _status = SupplierPi.draft;
+  String _returnReason = '';
+
   bool _busy = false;
   bool _uploading = false;
 
@@ -61,10 +65,12 @@ class _IssuePiPageState extends State<IssuePiPage> {
         _unavailable = 'This PI was not found.';
         return;
       }
-      if (!pi.isDraft) {
+      if (!pi.isEditable) {
         _unavailable = 'This PI has already been sent.';
         return;
       }
+      _status = pi.status;
+      _returnReason = pi.returnReason;
       _details = pi.details;
       _lines = pi.lines;
       _options = [...pi.lines, ...free];
@@ -181,7 +187,7 @@ class _IssuePiPageState extends State<IssuePiPage> {
         _toast('${pi.details.piNumber} sent');
         context.go('${SupplierPaths.piStatus}?pi=${pi.id}');
       } else {
-        _toast('Draft saved');
+        _toast(pi.isReturned ? 'Changes saved, not sent yet' : 'Draft saved');
       }
     } on BuyerApiException catch (e) {
       if (mounted) _toast(_sentence(e.message));
@@ -206,7 +212,7 @@ class _IssuePiPageState extends State<IssuePiPage> {
           'Send ${_details.piNumber.trim()} for '
           '${_lines.length} ${_lines.length == 1 ? 'booking' : 'bookings'}, '
           'total ${_details.currency} ${piFmtMoney(total)} with charges? '
-          'It cannot be changed afterwards.',
+          'It can only be changed afterwards if it is returned to you.',
         ),
         actions: [
           TextButton(
@@ -227,7 +233,9 @@ class _IssuePiPageState extends State<IssuePiPage> {
     final enabled = !_busy && !_uploading;
     return [
       PiActionButton(
-        label: 'Save as draft',
+        label: _status == SupplierPi.returned
+            ? 'Save changes'
+            : 'Save as draft',
         icon: Icons.save_outlined,
         dark: false,
         height: height,
@@ -254,7 +262,7 @@ class _IssuePiPageState extends State<IssuePiPage> {
       return PiPageScaffold(
         header: PiPageHeader(
           title: title,
-          chip: ready ? const PiStatusChip(draft: true) : null,
+          chip: ready ? PiStatusChip(status: _status) : null,
           crumbs: ['Dashboard', 'PI Submission List', title],
           onCrumbTap: (i) {
             if (i == 0) context.go(SupplierPaths.dashboard);
@@ -286,6 +294,7 @@ class _IssuePiPageState extends State<IssuePiPage> {
   Widget _form() => AppSelectionArea(
     child: Column(
       children: [
+        if (_status == SupplierPi.returned) PiReturnNotice(_returnReason),
         PiCommonSection(
           editable: true,
           details: _details,

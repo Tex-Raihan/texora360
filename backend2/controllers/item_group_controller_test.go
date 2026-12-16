@@ -40,7 +40,7 @@ func setupSourcingRouter(t *testing.T) (*gin.Engine, *authn.TokenIssuer) {
 		&models.BiddingOfferPrice{}, &models.BiddingEventLog{}, &models.BiddingInvite{}, &models.CommentRead{}, &models.Activity{},
 		&models.BiddingInviteMessage{}, &models.BiddingEventDocument{}, &models.ItemQuery{},
 		&models.Supplier{}, &models.SupplierBusinessConfig{}, &models.SupplierBusinessConfigChange{}, &models.PriceQuotation{},
-		&models.PI{}, &models.BidQuotation{}, &models.BidQuotationAward{}, &models.BidQuotationStep{}, &models.MaterialBooking{}, &models.SupplierPI{}, &models.SupplierPILine{}, &models.User{})...)
+		&models.PI{}, &models.BidQuotation{}, &models.BidQuotationAward{}, &models.BidQuotationStep{}, &models.MaterialBooking{}, &models.SupplierPI{}, &models.SupplierPILine{}, &models.SupplierPIStep{}, &models.User{})...)
 	config.DB = gdb
 	ctx := context.Background()
 	require.NoError(t, rbac.Seed(ctx, gdb))
@@ -56,8 +56,8 @@ func setupSourcingRouter(t *testing.T) (*gin.Engine, *authn.TokenIssuer) {
 		Grant(ctx, "Merchandiser", rbac.ResourceCostSheet+":"+dbmodel.ActionViewAll))
 	// The bid quotation decisions, as roleTemplateDefaults gives them.
 	for role, keys := range map[string][]string{
-		"Audit": {rbac.PermQuotationAuditApprove, rbac.PermQuotationAuditSendBack},
-		"CEO":   {rbac.PermQuotationCeoApprove, rbac.PermQuotationCeoSendBack},
+		"Audit": {rbac.PermQuotationAuditApprove, rbac.PermQuotationAuditSendBack, rbac.PermPiAuditApprove, rbac.PermPiAuditReturn},
+		"CEO":   {rbac.PermQuotationCeoApprove, rbac.PermQuotationCeoSendBack, rbac.PermPiCeoApprove, rbac.PermPiCeoReturn},
 	} {
 		for _, key := range keys {
 			require.NoError(t, rbac.NewRolePermissionRepo(gdb).Grant(ctx, role, key))

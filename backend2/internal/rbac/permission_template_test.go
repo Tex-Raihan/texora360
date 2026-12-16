@@ -94,6 +94,7 @@ var costSheetApprovalCodes = []string{
 	// The bid quotation approval codes are held back the same way.
 	"pq_audit_approve", "pq_audit_send_back", "pq_ceo_approve", "pq_ceo_send_back",
 	"po_audit_approve", "po_audit_reject", "po_ceo_approve", "po_ceo_reject",
+	"pi_audit_approve", "pi_audit_return", "pi_ceo_approve", "pi_ceo_return",
 }
 
 // EffectivePermissionCodes: ADMIN gets the whole catalog bar the cost sheet

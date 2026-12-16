@@ -88,6 +88,7 @@ func TestSidebarTickOpensItsPage(t *testing.T) {
 			`{"code":"ob_view_details","value":false},` +
 			`{"code":"nav_role_permission","value":true},` +
 			`{"code":"nav_po_approvals","value":true},` +
+			`{"code":"nav_pi_approvals","value":true},` +
 			`{"code":"nav_price_approvals","value":true},` +
 			`{"code":"nav_tna","value":false}]`),
 	}).Error)
@@ -99,6 +100,8 @@ func TestSidebarTickOpensItsPage(t *testing.T) {
 	require.NotContains(t, codes, "tna_view_list", "an entry switched off opens nothing")
 	require.NotContains(t, codes, "po_audit_approve", "PO Approvals' sidebar tick never grants approving")
 	require.NotContains(t, codes, "po_ceo_approve")
+	require.NotContains(t, codes, "pi_audit_approve")
+	require.NotContains(t, codes, "pi_ceo_approve")
 	require.NotContains(t, codes, "pa_view_list", "Price Approvals needs its own tick too")
 }
 

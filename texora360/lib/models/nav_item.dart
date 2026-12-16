@@ -401,6 +401,14 @@ final List<NavSection> navSections = [
         ],
       ),
       NavItem(
+        id: 'pi_approvals',
+        label: 'PI Approvals',
+        iconAsset: 'assets/icons/pending_approvals.png',
+        route: '/dev/pi-approvals',
+        viewCode: PermissionCodes.piAuditApprove,
+        orViewCodes: [PermissionCodes.piCeoApprove],
+      ),
+      NavItem(
         id: 'po_management',
         label: 'PO Management',
         iconAsset: 'assets/icons/po_management.png',

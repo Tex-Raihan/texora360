@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,9 +25,13 @@ import (
 // (materials_booking_controller.go) and one of its approved suppliers, with
 // the booking they are for or without any.
 //
-//	GET  /supplier-pis/awaiting   what a PI can be entered for
+//	GET  /supplier-pis/awaiting   what a PI can be entered for; with ?pi=<id>
+//	                              also what that PI is for, to correct it
 //	POST /supplier-pis            enters a PI; it is submitted at once
+//	PUT  /supplier-pis/:id        corrects one that was returned, and submits it again
 //	GET  /supplier-pis/:id        a submitted PI, from either side
+//
+// Audit's and the CEO's side is in supplier_pi_approval_controller.go.
 //
 // The PI's own price and qty are kept even when they differ from the approved
 // price or go over what is left: the PI says what it says, and the difference
@@ -36,7 +41,9 @@ import (
 func MountStaffPis(protected gin.IRoutes) {
 	protected.GET("/supplier-pis/awaiting", GetAwaitingPis)
 	protected.POST("/supplier-pis", PostStaffPi)
+	protected.PUT("/supplier-pis/:id", PutStaffPi)
 	protected.GET("/supplier-pis/:id", GetSupplierPi)
+	mountPiApproval(protected)
 }
 
 // awaitingPiRow is a booking without a PI, or (BookingID 0) what is left to
@@ -66,6 +73,16 @@ type awaitingPiRow struct {
 // GetAwaitingPis lists the lines on the cost sheets the caller may see. A
 // booking on a PI the supplier is still drafting is left out.
 func GetAwaitingPis(c *gin.Context) {
+	// The PI being corrected: what it takes counts as still open.
+	var piID uint
+	if raw := c.Query("pi"); raw != "" {
+		id, err := strconv.ParseUint(raw, 10, 32)
+		if err != nil {
+			httpx.Fail(c, http.StatusBadRequest, "invalid_id", "pi must be a PI's id")
+			return
+		}
+		piID = uint(id)
+	}
 	sheetIDs, ok := visibleCostSheetIDs(c)
 	if !ok {
 		return
@@ -76,7 +93,7 @@ func GetAwaitingPis(c *gin.Context) {
 		return
 	}
 	var taken []uint
-	if err := config.DB.Model(&models.SupplierPILine{}).Where("material_booking_id IS NOT NULL").
+	if err := config.DB.Model(&models.SupplierPILine{}).Where("material_booking_id IS NOT NULL AND supplier_pi_id <> ?", piID).
 		Pluck("material_booking_id", &taken).Error; err != nil {
 		writeServiceError(c, err)
 		return
@@ -88,6 +105,11 @@ func GetAwaitingPis(c *gin.Context) {
 
 	out := []awaitingPiRow{}
 	for _, r := range rows {
+		for _, pi := range r.DirectPis {
+			if piID != 0 && pi.ID == piID {
+				r.BalanceQty += pi.Qty
+			}
+		}
 		for _, s := range r.Suppliers {
 			base := awaitingPiRow{
 				ItemID: r.ItemID, SupplierID: s.SupplierID, SupplierName: s.SupplierName,
@@ -109,13 +131,18 @@ func GetAwaitingPis(c *gin.Context) {
 				row.Qty, row.ApprovedPrice = b.Qty, b.UnitPrice
 				out = append(out, row)
 			}
+			onPi := false
 			for _, pi := range r.DirectPis {
-				if pi.SupplierID == s.SupplierID {
+				switch {
+				case pi.SupplierID != s.SupplierID:
+				case piID != 0 && pi.ID == piID:
+					onPi = true
+				default:
 					left -= pi.Qty
 				}
 			}
-			if r.BalanceQty > 1e-4 {
-				base.Qty = roundPi(r.BalanceQty)
+			if r.BalanceQty > 1e-4 || onPi {
+				base.Qty = roundPi(max(r.BalanceQty, 0))
 				if left > 0 && left < r.BalanceQty {
 					base.Qty = roundPi(left)
 				}
@@ -183,7 +210,16 @@ func (r *staffPiRequest) check() error {
 }
 
 // PostStaffPi enters a PI received outside the portal.
-func PostStaffPi(c *gin.Context) {
+func PostStaffPi(c *gin.Context) { saveStaffPi(c, 0) }
+
+// PutStaffPi corrects an entered PI that was returned.
+func PutStaffPi(c *gin.Context) {
+	if id, ok := supplierPiParam(c); ok {
+		saveStaffPi(c, id)
+	}
+}
+
+func saveStaffPi(c *gin.Context, id uint) {
 	claims, ok := requireClaims(c)
 	if !ok {
 		return
@@ -213,20 +249,57 @@ func PostStaffPi(c *gin.Context) {
 	var pi models.SupplierPI
 	err = config.DB.Transaction(func(tx *gorm.DB) error {
 		var err error
-		pi, err = storeStaffPi(tx, claims, byItem, req)
+		pi, err = storeStaffPi(tx, claims, id, byItem, req)
 		return err
 	})
 	if err != nil {
 		writePiError(c, err)
 		return
 	}
-	writeSupplierPi(c, http.StatusCreated, pi)
+	status := http.StatusCreated
+	if id != 0 {
+		status = http.StatusOK
+	}
+	writeStaffPi(c, status, pi)
 }
 
-// storeStaffPi saves req as a submitted PI. rows are the lines the caller may
-// enter one for, by item.
-func storeStaffPi(tx *gorm.DB, claims *authn.Claims, rows map[uint]materialsBookingRow, req staffPiRequest) (models.SupplierPI, error) {
+// returnedStaffPi locks PI id for its correction. The caller must see every
+// item it has (rows), as for entering it.
+func returnedStaffPi(tx *gorm.DB, id uint, rows map[uint]materialsBookingRow) (models.SupplierPI, error) {
 	var pi models.SupplierPI
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id = ? AND received_via <> ''", id).Take(&pi).Error; err != nil {
+		return pi, err
+	}
+	if pi.Status != models.SupplierPIStatusReturned {
+		return pi, piConflict("not_returned", "only a returned PI can be corrected")
+	}
+	var itemIDs []uint
+	if err := tx.Model(&models.SupplierPILine{}).Where("supplier_pi_id = ?", id).
+		Pluck("item_id", &itemIDs).Error; err != nil {
+		return pi, err
+	}
+	for _, itemID := range itemIDs {
+		if _, ok := rows[itemID]; !ok {
+			return pi, gorm.ErrRecordNotFound
+		}
+	}
+	return pi, nil
+}
+
+// storeStaffPi saves req as a submitted PI: a new one, or returned PI id
+// corrected. rows are the lines the caller may enter one for, by item.
+func storeStaffPi(tx *gorm.DB, claims *authn.Claims, id uint, rows map[uint]materialsBookingRow, req staffPiRequest) (models.SupplierPI, error) {
+	var pi models.SupplierPI
+	if id != 0 {
+		var err error
+		if pi, err = returnedStaffPi(tx, id, rows); err != nil {
+			return pi, err
+		}
+		if req.SupplierID != pi.SupplierID {
+			return pi, piInvalid("the supplier of a PI can't be changed")
+		}
+	}
 	lines := make([]models.SupplierPILine, len(req.Lines))
 	items := map[uint]piItem{}
 	bookingIDs := []uint{}
@@ -262,24 +335,27 @@ func storeStaffPi(tx *gorm.DB, claims *authn.Claims, rows map[uint]materialsBook
 		items[l.ItemID] = piItem{Usn: row.Usn, OrderNo: row.CsNumber, Unit: row.Unit}
 		linesValue += l.Value
 	}
-	if err := acceptBookings(tx, bookingIDs); err != nil {
+	if err := acceptBookings(tx, bookingIDs, id); err != nil {
 		return pi, err
 	}
-	if err := checkPiNumberFree(tx, req.SupplierID, req.PiNumber, 0); err != nil {
+	if err := checkPiNumberFree(tx, req.SupplierID, req.PiNumber, id); err != nil {
 		return pi, err
 	}
-	if err := checkPiDocuments(tx, claims.UserID, req.Documents); err != nil {
+	if err := checkPiDocuments(tx, claims.UserID, req.Documents, pi.Documents); err != nil {
 		return pi, err
 	}
 
-	now := time.Now()
 	req.piFields.fill(&pi, linesValue)
-	pi.Status, pi.SubmittedAt = models.SupplierPIStatusSubmitted, &now
+	submitPi(&pi)
 	pi.ReceivedVia, pi.ReceivedDate = req.ReceivedVia, req.ReceivedDate
-	pi.OUId, pi.OUName, pi.OUGid = claims.UserID, claims.Name, claims.GroupID
-	pi.CreatedByName, pi.CreatedByRole = claims.Name, claims.Role
 	pi.UpdatedByName, pi.UpdatedByRole = claims.Name, claims.Role
-	if err := tx.Create(&pi).Error; err != nil {
+	if id == 0 {
+		pi.OUId, pi.OUName, pi.OUGid = claims.UserID, claims.Name, claims.GroupID
+		pi.CreatedByName, pi.CreatedByRole = claims.Name, claims.Role
+	} else if err := tx.Where("supplier_pi_id = ?", id).Delete(&models.SupplierPILine{}).Error; err != nil {
+		return pi, err
+	}
+	if err := tx.Save(&pi).Error; err != nil {
 		return pi, err
 	}
 	for i := range lines {
@@ -291,10 +367,10 @@ func storeStaffPi(tx *gorm.DB, claims *authn.Claims, rows map[uint]materialsBook
 	return pi, recordSupplierPi(tx, claims, pi, lines, items)
 }
 
-// acceptBookings readies bookings for a PI staff enter: none may be rejected
-// or on a PI already, and one still waiting on the supplier is confirmed, as
+// acceptBookings readies bookings for PI piID staff enter (0: a new one):
+// none may be rejected or on another PI, and one still waiting on the supplier is confirmed, as
 // the supplier's PI is its answer.
-func acceptBookings(tx *gorm.DB, ids []uint) error {
+func acceptBookings(tx *gorm.DB, ids []uint, piID uint) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -308,7 +384,7 @@ func acceptBookings(tx *gorm.DB, ids []uint) error {
 			return piConflict("booking_rejected", "the supplier rejected %s", b.BookingNo)
 		}
 	}
-	if err := checkBookingsFree(tx, ids, 0); err != nil {
+	if err := checkBookingsFree(tx, ids, piID); err != nil {
 		return err
 	}
 	return tx.Model(&models.MaterialBooking{}).

@@ -1,5 +1,5 @@
 /// A confirmed booking's PI stage.
-enum PiStatus { pendingPi, draft, submitted }
+enum PiStatus { pendingPi, draft, submitted, returned, approved }
 
 class PiSubmissionRow {
   /// The booking's id, and its PI's (null without one).
@@ -63,6 +63,8 @@ class PiSubmissionRow {
       status: switch (json['piStatus']) {
         'Submitted' => PiStatus.submitted,
         'Draft' => PiStatus.draft,
+        'Returned' => PiStatus.returned,
+        'Approved' => PiStatus.approved,
         _ => PiStatus.pendingPi,
       },
     );

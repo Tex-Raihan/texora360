@@ -57,6 +57,7 @@ var sidebarEntries = []sidebarEntry{
 	{"nav_mat_inventory", "Mat. Inventory", "nav_procurement_materials"},
 
 	{"nav_pi_management", "PI Management", "nav_commercial_management"},
+	{"nav_pi_approvals", "PI Approvals", "nav_commercial_management"},
 	{"nav_po_management", "PO Management", "nav_commercial_management"},
 	{"nav_payment_manager", "Payment Manager", "nav_commercial_management"},
 
@@ -103,9 +104,9 @@ var sidebarEntries = []sidebarEntry{
 // entry's NavItem.viewCode in nav_item.dart. Only the page itself: what can
 // be done inside it (details, create, edit, delete, approve, …) still
 // follows that permission's own tick. Price Approvals is left out, so
-// unticking "Can open Price Approvals?" hides it. PO Approvals is left out too:
-// its page code is the PO approve permission itself, which a sidebar tick
-// must never grant.
+// unticking "Can open Price Approvals?" hides it. PO Approvals and PI Approvals
+// are left out too: their page code is the approve permission itself, which a
+// sidebar tick must never grant.
 var sidebarPageCodes = map[string]string{
 	"nav_dashboard":             "dash_view_page",
 	"nav_order_book":            "ob_view_list",

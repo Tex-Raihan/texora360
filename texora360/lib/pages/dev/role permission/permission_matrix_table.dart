@@ -31,7 +31,7 @@ const permissionActionColumns = [
 int permissionActionColumn(RolePermissionTemplate t) {
   final words = t.code.split('_').toSet();
   bool any(List<String> w) => w.any(words.contains);
-  if (any(['approve', 'reject', 'decide', 'verify']) ||
+  if (any(['approve', 'reject', 'return', 'decide', 'verify']) ||
       (words.contains('send') && words.contains('back'))) {
     return 4;
   }
@@ -69,7 +69,11 @@ String permissionShortLabel(String name) {
 }
 
 /// Module names `permissionLabel` can't spell from the section key.
-const permissionModuleLabels = {'tna': 'T&A', 'sap': 'SAP (MM List)'};
+const permissionModuleLabels = {
+  'tna': 'T&A',
+  'sap': 'SAP (MM List)',
+  'pi_management': 'PI Management',
+};
 
 /// Each module's icon in the Module Permission matrix.
 const permissionModuleIcons = {
@@ -84,6 +88,7 @@ const permissionModuleIcons = {
   'tna': Icons.event_note_outlined,
   'cost_sheet': Icons.request_quote_outlined,
   'price_approval': Icons.price_check_outlined,
+  'pi_management': Icons.receipt_long_outlined,
   'efficiency': Icons.speed_outlined,
   'sap': Icons.inventory_2_outlined,
   'sourcing': Icons.travel_explore_outlined,

@@ -66,11 +66,11 @@ class PiManagementListPage extends StatelessWidget {
       fontSize: 12,
       onPressed: () => context.go('/dev/pi-management/add'),
     ),
-    onRowTap: (context, api, row) {
-      if (row['supplierPiId'] case final num id) {
-        showSupplierPiDialog(context, api, id.toInt());
-      }
-    },
+    onRowTap: (context, api, row) async =>
+        switch (row['supplierPiId']) {
+          final num id => await showSupplierPiDialog(context, api, id.toInt()),
+          _ => false,
+        },
     columns: const [
       _Col('PI Number', 'piNumber', 9),
       _Col('Supplier', 'supplierName', 11),
@@ -84,7 +84,7 @@ class PiManagementListPage extends StatelessWidget {
       _Col('PI Value', 'value', 8, kind: _Kind.number),
       _Col('Submit Date', 'submitDate', 8, kind: _Kind.date),
       _Col('Approve Date', 'approveDate', 8, kind: _Kind.date),
-      _Col('Status', 'status', 8),
+      _Col('Status', 'status', 11),
     ],
   );
 }
@@ -160,7 +160,9 @@ class _ServerListScreen extends StatefulWidget {
   final String pageKey;
   final String path;
   final List<_Col> columns;
-  final void Function(BuildContext, FetchApi, Map<String, dynamic>)? onRowTap;
+  /// Answers true when the list is to be loaded again.
+  final Future<bool> Function(BuildContext, FetchApi, Map<String, dynamic>)?
+  onRowTap;
 
   /// A button next to the search box.
   final Widget? action;
@@ -181,6 +183,7 @@ class _ServerListScreen extends StatefulWidget {
 
 class _ServerListScreenState extends State<_ServerListScreen> {
   static const _pageSize = 20;
+  int _reload = 0;
 
   late final FetchApi _api = widget.api ?? FetchApi();
   late final _source = ServerListSource<Map<String, dynamic>>.fetchApi(
@@ -264,10 +267,16 @@ class _ServerListScreenState extends State<_ServerListScreen> {
                     server: _source,
                     serverSearch: _search,
                     serverPageSize: _pageSize,
+                    serverReloadToken: _reload,
                     exportName: widget.title,
                     onRowTap: widget.onRowTap == null
                         ? null
-                        : (row) => widget.onRowTap!(context, _api, row),
+                        : (row) async {
+                            if (await widget.onRowTap!(context, _api, row) &&
+                                mounted) {
+                              setState(() => _reload++);
+                            }
+                          },
                     // "Clear filters" empties the search box too.
                     onClearAllFilters: () {
                       _searchController.clear();

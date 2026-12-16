@@ -83,6 +83,8 @@ class _Server {
               'Pending PI',
               'Draft',
               'Submitted',
+              'Returned',
+              'Approved',
             ].indexed)
               {
                 'id': 5 + i,
@@ -93,7 +95,7 @@ class _Server {
           ],
           'page': 1,
           'pageSize': 10,
-          'totalCount': 3,
+          'totalCount': 5,
         };
       } else {
         code = 404;
@@ -250,13 +252,42 @@ void main() {
     for (final (button, location) in [
       ('Issue PI', '${SupplierPaths.issuePi}?booking=5'),
       ('Continue PI', '${SupplierPaths.issuePi}?pi=9'),
+      ('Correct PI', '${SupplierPaths.issuePi}?pi=9'),
       ('View PI', '${SupplierPaths.piStatus}?pi=9'),
     ]) {
       final router = await _open(tester, _Server(), SupplierPaths.piSubmission);
-      await tester.tap(find.text(button));
+      await tester.tap(find.text(button).first);
       await tester.pumpAndSettle();
       expect(router.state.uri.toString(), location);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('a returned PI shows why, and is corrected and sent again', (
+    tester,
+  ) async {
+    final s = _Server();
+    s.pi = {
+      'id': 9,
+      'status': 'Returned',
+      'returnReason': 'Wrong bank',
+      'piNumber': 'PI-7',
+      'currency': 'USD',
+      'lines': [s.free.first],
+    };
+    final router = await _open(tester, s, '${SupplierPaths.piStatus}?pi=9');
+    expect(find.textContaining('Wrong bank'), findsOneWidget);
+    await tester.tap(find.text('Correct PI'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Wrong bank'), findsOneWidget);
+    expect(find.text('Save changes'), findsWidgets);
+    await tester.tap(find.text('Send PI').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(s.saves.single.$1, 'PUT /api/v0.1/supplier-portal/pi-submissions/9');
+    expect(s.saves.single.$2['submit'], true);
+    expect(router.state.uri.toString(), '${SupplierPaths.piStatus}?pi=9');
+    expect(find.textContaining('Wrong bank'), findsNothing);
   });
 }

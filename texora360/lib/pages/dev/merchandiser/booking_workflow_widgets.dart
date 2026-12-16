@@ -192,8 +192,8 @@ class BookingWorkflowStep {
 }
 
 /// The booking's stages. [item]'s latest booking marks "Submitted to
-/// Supplier", and the PI its supplier sent for it "PI Received"; what
-/// follows is tracked on the PI Management page.
+/// Supplier", the PI its supplier sent for it "PI Received", and Audit's and
+/// the CEO's approval of that "PI Approval".
 List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
   final last = item == null || item.bookings.isEmpty
       ? null
@@ -203,6 +203,7 @@ List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
       ? null
       : item.directPis.last;
   final piSubmittedAt = last?.piSubmittedAt ?? direct?.submittedAt ?? '';
+  final piStatus = last?.piStatus ?? direct?.status ?? '';
   return [
     const BookingWorkflowStep(title: 'Draft', isDone: true),
     BookingWorkflowStep(
@@ -219,7 +220,11 @@ List<BookingWorkflowStep> bookingSteps([MaterialsBookingItem? item]) {
           : formatBookingApiDate(piSubmittedAt),
       isDone: piSubmittedAt.isNotEmpty,
     ),
-    const BookingWorkflowStep(title: 'PI Submit'),
+    BookingWorkflowStep(
+      title: 'PI Approval',
+      actorName: piStatus,
+      isDone: piStatus == 'Approved',
+    ),
   ];
 }
 

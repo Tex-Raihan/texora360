@@ -56,12 +56,15 @@ String _statusLabel(PiStatus s) => switch (s) {
   PiStatus.pendingPi => 'Pending PI',
   PiStatus.draft => 'Draft',
   PiStatus.submitted => 'Submitted',
+  PiStatus.returned => 'Returned',
+  PiStatus.approved => 'Approved',
 };
 
 String _actionLabel(PiStatus s) => switch (s) {
   PiStatus.pendingPi => 'Issue PI',
   PiStatus.draft => 'Continue PI',
-  PiStatus.submitted => 'View PI',
+  PiStatus.returned => 'Correct PI',
+  PiStatus.submitted || PiStatus.approved => 'View PI',
 };
 
 TextStyle _dataStyle(BuildContext c) =>
@@ -118,8 +121,10 @@ class _PiSubmissionListPageState extends State<PiSubmissionListPage> {
 
   void _open(PiSubmissionRow row) => context.go(switch (row.status) {
     PiStatus.pendingPi => '${SupplierPaths.issuePi}?booking=${row.id}',
-    PiStatus.draft => '${SupplierPaths.issuePi}?pi=${row.piId}',
-    PiStatus.submitted => '${SupplierPaths.piStatus}?pi=${row.piId}',
+    PiStatus.draft ||
+    PiStatus.returned => '${SupplierPaths.issuePi}?pi=${row.piId}',
+    PiStatus.submitted ||
+    PiStatus.approved => '${SupplierPaths.piStatus}?pi=${row.piId}',
   });
 
   List<UniversalListColumn<PiSubmissionRow>> get _columns => [
@@ -366,11 +371,11 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (status) {
-      PiStatus.pendingPi => (
+      PiStatus.pendingPi || PiStatus.returned => (
         AppColors.statusCriticalBg,
         AppColors.statusCriticalText,
       ),
-      PiStatus.submitted => (
+      PiStatus.submitted || PiStatus.approved => (
         AppColors.statusSubmittedBg,
         AppColors.statusSubmittedText,
       ),

@@ -79,6 +79,7 @@ import 'package:texora360/pages/dev/awarded_list/awarded_list_details_page.dart'
 import 'package:texora360/pages/dev/schedule_bid_list/schedule_bid_list_page.dart';
 import 'package:texora360/pages/dev/ceo_dashboard/cost_sheet/ceo_pending_cost_sheet_page.dart';
 import 'package:texora360/pages/dev/commercial/commercial_list_pages.dart';
+import 'package:texora360/pages/dev/commercial/pi_approvals_page.dart';
 import 'package:texora360/pages/dev/commercial/awaiting_pi_submission_page.dart';
 import 'package:texora360/pages/dev/commercial/add_pi_page.dart';
 import 'package:texora360/pages/dev/ceo_dashboard/Price_Approvals/ceo_price_approval_page.dart';
@@ -478,8 +479,17 @@ final GoRouter router = GoRouter(
               // Opened for other rows, the form starts over.
               key: ValueKey(state.uri.toString()),
               lines: (state.uri.queryParameters['lines'] ?? '').split(','),
+              piId: int.tryParse(state.uri.queryParameters['pi'] ?? ''),
             ),
           ),
+    ),
+    // Audit's and the CEO's queue of suppliers' PIs.
+    _gated(
+      PermissionCodes.piAuditApprove,
+      orCodes: const [PermissionCodes.piCeoApprove],
+      path: '/dev/pi-approvals',
+      pageBuilder: (context, state) =>
+          NoTransitionPage(child: const PiApprovalsPage()),
     ),
     GoRoute(
       path: '/dev/pi-management',

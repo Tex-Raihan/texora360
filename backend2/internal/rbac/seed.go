@@ -139,6 +139,15 @@ const (
 	PermPoCeoReject    = "po:ceo.reject"
 )
 
+// Supplier PI approval (models/supplier_pi.go): Audit, then the CEO, approve
+// or return. Deliberately not in the full-access grant loop either.
+const (
+	PermPiAuditApprove = "pi:audit.approve"
+	PermPiAuditReturn  = "pi:audit.return"
+	PermPiCeoApprove   = "pi:ceo.approve"
+	PermPiCeoReturn    = "pi:ceo.return"
+)
+
 // RoleAccSap is the SAP / accounting team's role (it came over from the old
 // backend's texora_accsap app with the SAP pages).
 const RoleAccSap = "ACC_SAP"
@@ -163,10 +172,10 @@ var roleTemplateDefaults = map[string][]string{
 	// PO behind one (the Order Breakdown page lists the order's POs, which are
 	// otherwise limited to the caller's own).
 	"IE":    {"cs_view_list", "cs_view_all", "cs_ie_approve", "cs_ie_send_back"},
-	"Audit": {"cs_view_list", "cs_audit_approve", "cs_audit_send_back", "pq_audit_approve", "pq_audit_send_back", "po_audit_approve", "po_audit_reject", "src_view_bid_price", "src_view_bid_total", "src_view_bid_pnl"},
+	"Audit": {"cs_view_list", "cs_audit_approve", "cs_audit_send_back", "pq_audit_approve", "pq_audit_send_back", "po_audit_approve", "po_audit_reject", "pi_audit_approve", "pi_audit_return", "src_view_bid_price", "src_view_bid_total", "src_view_bid_pnl"},
 	// The CEO's Re-Bid (Price Approvals) re-launches and schedules a bid, which
 	// takes the bidding codes.
-	"CEO": {"cs_view_list", "cs_ceo_approve", "cs_ceo_send_back", "pq_ceo_approve", "pq_ceo_send_back", "po_ceo_approve", "po_ceo_reject", "src_view_bid", "src_manage_bid", "src_view_bid_price", "src_view_bid_total", "src_view_bid_pnl"},
+	"CEO": {"cs_view_list", "cs_ceo_approve", "cs_ceo_send_back", "pq_ceo_approve", "pq_ceo_send_back", "po_ceo_approve", "po_ceo_reject", "pi_ceo_approve", "pi_ceo_return", "src_view_bid", "src_manage_bid", "src_view_bid_price", "src_view_bid_total", "src_view_bid_pnl"},
 
 	// Head of CAD sees every cost sheet and decides, per CAD user, which
 	// buyers' sheets that user works on (cad_buyer.go).
@@ -366,6 +375,10 @@ var permissionTemplates = []RolePermissionTemplate{
 	{Code: "pq_audit_send_back", Name: "Can Audit send a bid quotation back?", Section: "price_approval", SubSection: "pq_approval"},
 	{Code: "pq_ceo_approve", Name: "Can CEO approve a bid quotation?", Section: "price_approval", SubSection: "pq_approval"},
 	{Code: "pq_ceo_send_back", Name: "Can CEO send a bid quotation back (or set a target)?", Section: "price_approval", SubSection: "pq_approval"},
+	{Code: "pi_audit_approve", Name: "Can Audit approve a supplier's PI?", Section: "pi_management", SubSection: "pi_approval"},
+	{Code: "pi_audit_return", Name: "Can Audit return a supplier's PI?", Section: "pi_management", SubSection: "pi_approval"},
+	{Code: "pi_ceo_approve", Name: "Can CEO approve a supplier's PI (after Audit)?", Section: "pi_management", SubSection: "pi_approval"},
+	{Code: "pi_ceo_return", Name: "Can CEO return a supplier's PI (after Audit)?", Section: "pi_management", SubSection: "pi_approval"},
 	{Code: "eff_view_report", Name: "Can open the Efficiency Report?", Section: "efficiency", SubSection: "eff_view"},
 	{Code: "eff_create_efficiency", Name: "Can add efficiency data?", Section: "efficiency", SubSection: "eff_edit"},
 	{Code: "eff_edit_efficiency", Name: "Can edit efficiency data?", Section: "efficiency", SubSection: "eff_edit"},
@@ -455,6 +468,10 @@ func Seed(ctx context.Context, db *gorm.DB) error {
 		{Key: PermQuotationAuditSendBack, Description: "Send a bid quotation back at the Audit stage"},
 		{Key: PermQuotationCeoApprove, Description: "Approve a bid quotation at the CEO stage"},
 		{Key: PermQuotationCeoSendBack, Description: "Send a bid quotation back at the CEO stage"},
+		{Key: PermPiAuditApprove, Description: "Approve a supplier's PI at the Audit stage"},
+		{Key: PermPiAuditReturn, Description: "Return a supplier's PI at the Audit stage"},
+		{Key: PermPiCeoApprove, Description: "Approve a supplier's PI at the CEO stage"},
+		{Key: PermPiCeoReturn, Description: "Return a supplier's PI at the CEO stage"},
 		{Key: PermRBACManage, Description: "Manage roles, permissions, groups, and assignments"},
 		{Key: PermUserManage, Description: "Manage user accounts"},
 		{Key: PermUserCreate, Description: "Create user accounts with a password and a role"},

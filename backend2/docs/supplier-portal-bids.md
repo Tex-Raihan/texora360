@@ -262,9 +262,10 @@ own.
 | GET | `/supplier-portal/pi-submissions/bookings` | confirmed bookings no PI is for yet |
 | POST | `/supplier-portal/pi-submissions` | saves a new PI: a draft, or sent with `"submit": true` |
 | GET | `/supplier-portal/pi-submissions/:id` | one PI |
-| PUT | `/supplier-portal/pi-submissions/:id` | saves, or sends, a draft |
+| PUT | `/supplier-portal/pi-submissions/:id` | saves, or sends, a draft or a returned PI |
 
-- A booking's `piStatus` is `Pending PI`, `Draft` or `Submitted`. A booking is
+- A booking's `piStatus` is `Pending PI`, `Draft`, `Submitted`,
+  `Returned` (with `returnReason` on the PI) or `Approved`. A booking is
   on one PI at most, drafts included (409 `booking_has_pi`).
 - A draft may be incomplete; only its supplier sees it. A sent PI can't be
   changed (409 `already_submitted`).
@@ -275,10 +276,10 @@ own.
   `pi_number_taken`).
 - A document's `url` must be a file the same login uploaded through
   `/supplier-portal/upload`.
-- Sending writes one `pi` record per item (`status` `submitted`), which is what
+- Sending writes one `pi` record per item (replaced when a returned PI is sent again), which is what
   PI Management (`/pis/list`) reads. Charges are only on the PI itself, not in
   those records' value. The cost sheet's PI price, qty and value are not filled.
-- Staff can't approve or return a PI yet.
+- See "PI approval" below for what happens next.
 
 ### PIs entered by staff
 
@@ -289,8 +290,9 @@ sheets the caller may see.
 
 | Method | Path | |
 |---|---|---|
-| GET | `/supplier-pis/awaiting` | bookings without a PI, and (`bookingId` 0) what is left to book per approved supplier |
+| GET | `/supplier-pis/awaiting` | bookings without a PI, and (`bookingId` 0) what is left to book per approved supplier; `?pi=<id>` adds what that PI is for, to correct it |
 | POST | `/supplier-pis` | enters a PI; it is submitted at once, there is no draft |
+| PUT | `/supplier-pis/:id` | corrects one that was returned, and submits it again |
 | GET | `/supplier-pis/:id` | a submitted PI, from either side (a supplier's draft is a 404) |
 
 - An item needs a CEO-approved price, CAD approval, and that supplier among its
@@ -305,3 +307,30 @@ sheets the caller may see.
   rejected booking, or one with a PI (409), is refused.
 - The supplier sees the PI on its booking, without `remarks`. It does not see a
   PI without a booking.
+
+## PI approval
+
+Every submitted PI goes to Audit, then to the CEO
+(`controllers/supplier_pi_approval_controller.go`, the PI Approvals page).
+
+| Method | Path | Needs | |
+| --- | --- | --- | --- |
+| GET | `/supplier-pis/approvals` | | the PIs waiting for the caller, oldest first |
+| POST | `/supplier-pis/:id/audit/approve` | `pi:audit.approve` | on to the CEO |
+| POST | `/supplier-pis/:id/audit/return` | `pi:audit.return` | |
+| POST | `/supplier-pis/:id/ceo/approve` | `pi:ceo.approve` | approved, final |
+| POST | `/supplier-pis/:id/ceo/return` | `pi:ceo.return` | |
+
+- The body is `{revision, comment}`. A return needs a comment. `revision` is the
+  PI's as the approver saw it: if it was corrected since, the answer is a 409.
+- Staff see `Pending Audit`, `Pending CEO`, `Approved` or `Returned`. A supplier
+  sees `Submitted` until the decision, and only the reason of a return, never
+  the approvers or their comments.
+- Who made the PI corrects it: the supplier in its portal, or staff (PUT
+  `/supplier-pis/:id`) for one they entered. It then starts over at Audit, also
+  when the CEO returned it.
+- A returned PI keeps its booking, or its share of the item's balance.
+- Every submission and decision is kept in `supplier_pi_steps`.
+- Audit and the CEO hold their own permissions by default; ADMIN does not, as
+  for cost sheets, POs and quotations.
+- The approval notifies nobody and fills nothing on the cost sheet.

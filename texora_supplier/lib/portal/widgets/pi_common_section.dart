@@ -855,24 +855,30 @@ class PiPageScaffold extends StatelessWidget {
   }
 }
 
-/// The small pill next to a page title: draft / Submitted.
+/// The small pill next to a page title: a [SupplierPi.status].
 class PiStatusChip extends StatelessWidget {
-  final bool draft;
-  const PiStatusChip({super.key, required this.draft});
+  final String status;
+  const PiStatusChip({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
-    final (label, bg, fg) = draft
-        ? (
-            'draft',
-            AppColors.statusInDiscussionBg,
-            AppColors.statusInDiscussionText,
-          )
-        : (
-            SupplierPi.submitted,
-            AppColors.statusSubmittedBg,
-            AppColors.statusSubmittedText,
-          );
+    final (label, bg, fg) = switch (status) {
+      SupplierPi.draft => (
+        'draft',
+        AppColors.statusInDiscussionBg,
+        AppColors.statusInDiscussionText,
+      ),
+      SupplierPi.returned => (
+        status,
+        AppColors.statusCriticalBg,
+        AppColors.statusCriticalText,
+      ),
+      _ => (
+        status,
+        AppColors.statusSubmittedBg,
+        AppColors.statusSubmittedText,
+      ),
+    };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -890,6 +896,29 @@ class PiStatusChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Why a PI was returned, above its details.
+class PiReturnNotice extends StatelessWidget {
+  final String reason;
+  const PiReturnNotice(this.reason, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.only(bottom: 16),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AppColors.statusCriticalBg,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      'This PI was returned: $reason\nCorrect it and send it again.',
+      style: AppTextStyles.tableData.copyWith(
+        color: const Color(0xFFB42318),
+      ),
+    ),
+  );
 }
 
 /// Title + chip + breadcrumb on the left; [actions] then bell and chat icons

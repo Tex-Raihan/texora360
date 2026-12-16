@@ -105,6 +105,6 @@ void main() {
     }
     // Still without a name: cs_assign_cad_buyer, src_verify_usn and
     // sys_manage_buyer_group.
-    expect(permissionCodeNames, hasLength(117));
+    expect(permissionCodeNames, hasLength(121));
   });
 }

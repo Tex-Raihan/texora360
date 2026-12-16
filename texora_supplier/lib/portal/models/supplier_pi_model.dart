@@ -113,10 +113,13 @@ class SupplierPi {
     required this.remarks,
     required this.totalValue,
     required this.submittedAt,
+    required this.returnReason,
   });
 
   static const draft = 'Draft';
   static const submitted = 'Submitted';
+  static const returned = 'Returned';
+  static const approved = 'Approved';
 
   final int id;
   final String status;
@@ -131,7 +134,13 @@ class SupplierPi {
   final double totalValue;
   final DateTime? submittedAt;
 
-  bool get isDraft => status == draft;
+  /// Why a [returned] PI was returned.
+  final String returnReason;
+
+  bool get isReturned => status == returned;
+
+  /// A draft, or a returned PI: it can be changed and sent.
+  bool get isEditable => status == draft || isReturned;
 
   factory SupplierPi.fromJson(Map<String, dynamic> json) {
     Iterable<Map<String, dynamic>> maps(String key) =>
@@ -164,6 +173,7 @@ class SupplierPi {
       remarks: _text(json, 'remarks'),
       totalValue: _number(json, 'totalValue'),
       submittedAt: date('submittedAt')?.toLocal(),
+      returnReason: _text(json, 'returnReason'),
     );
   }
 }

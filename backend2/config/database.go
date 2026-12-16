@@ -132,7 +132,7 @@ func ConnectDB() {
 		// nothing to back-fill, so AutoMigrate creates it and its indexes.
 		&models.MaterialBooking{},
 		// The PIs suppliers issue for those bookings (models/supplier_pi.go).
-		&models.SupplierPI{}, &models.SupplierPILine{},
+		&models.SupplierPI{}, &models.SupplierPILine{}, &models.SupplierPIStep{},
 		&models.MaterialMasterList{},
 		&models.Efficiency{},
 		&models.EfficiencyOther{},

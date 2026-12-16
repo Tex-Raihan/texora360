@@ -58,6 +58,9 @@ class MaterialsBookingEntry {
   /// The PI the supplier submitted for it; '' until then.
   final String piNumber;
   final String piSubmittedAt;
+
+  /// Where its approval is, e.g. 'Pending Audit'.
+  final String piStatus;
   final String createdByName;
   final String createdAt;
 
@@ -76,6 +79,7 @@ class MaterialsBookingEntry {
     required this.rejectReason,
     this.piNumber = '',
     this.piSubmittedAt = '',
+    this.piStatus = '',
     required this.createdByName,
     required this.createdAt,
   });
@@ -96,6 +100,7 @@ class MaterialsBookingEntry {
         rejectReason: _text(json['rejectReason']),
         piNumber: _text(json['piNumber']),
         piSubmittedAt: _text(json['piSubmittedAt']),
+        piStatus: _text(json['piStatus']),
         createdByName: _text(json['createdByName']),
         createdAt: _text(json['createdAt']),
       );
@@ -120,6 +125,7 @@ class MaterialsBookingDirectPi {
   final double qty;
   final double value;
   final String submittedAt;
+  final String status;
 
   MaterialsBookingDirectPi.fromJson(Map<String, dynamic> json)
     : id = _int(json['id']),
@@ -128,7 +134,8 @@ class MaterialsBookingDirectPi {
       supplierName = _text(json['supplierName']),
       qty = _number(json['qty']),
       value = _number(json['value']),
-      submittedAt = _text(json['submittedAt']);
+      submittedAt = _text(json['submittedAt']),
+      status = _text(json['status']);
 }
 
 /// One cost sheet line of the Materials Booking page. [bookings] is only

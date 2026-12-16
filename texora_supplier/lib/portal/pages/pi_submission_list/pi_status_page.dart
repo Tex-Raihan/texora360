@@ -47,12 +47,21 @@ class _PiStatusPageState extends State<PiStatusPage> {
       return PiPageScaffold(
         header: PiPageHeader(
           title: 'PI Status',
-          chip: pi == null ? null : PiStatusChip(draft: pi.isDraft),
+          chip: pi == null ? null : PiStatusChip(status: pi.status),
           crumbs: const ['Dashboard', 'PI Submission List', 'PI Status'],
           onCrumbTap: (i) {
             if (i == 0) context.go(SupplierPaths.dashboard);
             if (i == 1) context.go(SupplierPaths.piSubmission);
           },
+          actions: [
+            if (pi != null && pi.isReturned)
+              PiActionButton(
+                label: 'Correct PI',
+                icon: Icons.edit_outlined,
+                onTap: () =>
+                    context.go('${SupplierPaths.issuePi}?pi=${pi.id}'),
+              ),
+          ],
         ),
         body: snapshot.connectionState != ConnectionState.done
             ? const Center(child: CircularProgressIndicator())
@@ -73,6 +82,7 @@ class _PiStatusPageState extends State<PiStatusPage> {
             : AppSelectionArea(
                 child: Column(
                   children: [
+                    if (pi.isReturned) PiReturnNotice(pi.returnReason),
                     PiCommonSection(
                       editable: false,
                       details: pi.details,

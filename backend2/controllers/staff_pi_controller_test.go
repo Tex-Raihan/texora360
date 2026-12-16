@@ -110,6 +110,7 @@ func TestStaffPis(t *testing.T) {
 	// Without a booking: its own price is kept next to the approved one.
 	type savedPi struct {
 		ID           uint    `json:"id"`
+		PiNumber     string  `json:"piNumber"`
 		SupplierName string  `json:"supplierName"`
 		Status       string  `json:"status"`
 		Currency     string  `json:"currency"`
@@ -130,7 +131,7 @@ func TestStaffPis(t *testing.T) {
 	do(http.MethodPost, "/supplier-pis", body("E-1", map[string]any{"charges": []line{{"name": "Freight", "amount": 5}}},
 		line{"itemId": trim, "qty": 400, "value": 240, "piItemName": "Btn 18L"}), http.StatusCreated, &pi)
 	assert.Equal(t, "Etasia", pi.SupplierName)
-	assert.Equal(t, "Submitted", pi.Status)
+	assert.Equal(t, "Pending Audit", pi.Status)
 	assert.Equal(t, "USD", pi.Currency)
 	assert.Equal(t, "email", pi.ReceivedVia)
 	assert.Equal(t, 245.0, pi.TotalValue)
@@ -202,4 +203,97 @@ func TestStaffPis(t *testing.T) {
 	assert.Equal(t, -50.0, row.BalanceQty)
 	assert.Equal(t, "Booked", row.Status)
 	assert.Empty(t, awaiting())
+
+	// Each stage has its own queue, and nobody decides for another.
+	piPath := fmt.Sprintf("/supplier-pis/%d", pi.ID)
+	as := func(role, method, path string, body any, status int, out any) {
+		t.Helper()
+		w := sapDo(t, router, authedRequest(issuer, 9, role, method, path, body), status)
+		if out != nil {
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), out))
+		}
+	}
+	queue := func(role string) []string {
+		t.Helper()
+		var pis []savedPi
+		as(role, http.MethodGet, "/supplier-pis/approvals", nil, http.StatusOK, &pis)
+		out := []string{}
+		for _, p := range pis {
+			out = append(out, p.PiNumber)
+		}
+		return out
+	}
+	assert.Equal(t, []string{"E-1", "E-2", "E-5"}, queue("Audit"))
+	assert.Empty(t, queue("CEO"))
+	assert.Empty(t, queue("Merchandiser"))
+	first := line{"revision": 1}
+	as("Merchandiser", http.MethodPost, piPath+"/audit/approve", first, http.StatusForbidden, nil)
+	as("CEO", http.MethodPost, piPath+"/audit/approve", first, http.StatusForbidden, nil)
+	as("CEO", http.MethodPost, piPath+"/ceo/approve", first, http.StatusConflict, nil)
+	as("Audit", http.MethodPost, piPath+"/audit/return", first, http.StatusUnprocessableEntity, nil)
+
+	type reviewed struct {
+		Status       string                  `json:"status"`
+		Revision     int                     `json:"revision"`
+		ReturnReason string                  `json:"returnReason"`
+		ApprovePath  string                  `json:"approvePath"`
+		CanCorrect   bool                    `json:"canCorrect"`
+		Steps        []models.SupplierPIStep `json:"steps"`
+		Lines        []struct {
+			OverRequiredQty float64 `json:"overRequiredQty"`
+		} `json:"lines"`
+	}
+	var seen reviewed
+	as("Audit", http.MethodGet, piPath, nil, http.StatusOK, &seen)
+	assert.Equal(t, "audit/approve", seen.ApprovePath)
+	assert.Equal(t, 50.0, seen.Lines[0].OverRequiredQty)
+	as("Merchandiser", http.MethodGet, piPath, nil, http.StatusOK, &seen)
+	assert.Empty(t, seen.ApprovePath)
+
+	// Only a returned PI can be corrected.
+	do(http.MethodPut, piPath, body("E-1", nil, good), http.StatusConflict, nil)
+	as("Audit", http.MethodPost, piPath+"/audit/return", line{"revision": 1, "comment": "Price is over"}, http.StatusOK, &seen)
+	assert.Equal(t, []any{"Returned", "Price is over", true}, []any{seen.Status, seen.ReturnReason, seen.CanCorrect})
+	assert.Equal(t, []string{"E-2", "E-5"}, queue("Audit"))
+
+	// What it takes is open for its correction, and only for that.
+	assert.Empty(t, awaiting())
+	var open []waiting
+	w = sapDo(t, router, authedRequest(issuer, 9, "Merchandiser", http.MethodGet, fmt.Sprintf("/supplier-pis/awaiting?scope=all&pi=%d", pi.ID), nil), http.StatusOK)
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &open))
+	assert.Equal(t, []waiting{{ItemID: trim, SupplierID: 1, Qty: 350}}, open)
+	do(http.MethodPut, piPath, body("E-2", nil, good), http.StatusConflict, nil)
+	do(http.MethodPut, piPath, body("E-1", map[string]any{"supplierId": 2}, good), http.StatusUnprocessableEntity, nil)
+	do(http.MethodPut, piPath, body("E-1", nil, line{"itemId": trim, "qty": 350, "value": 175}), http.StatusOK, &seen)
+	assert.Equal(t, []any{"Pending Audit", 2, ""}, []any{seen.Status, seen.Revision, seen.ReturnReason})
+	do(http.MethodGet, fmt.Sprintf("/materials-bookings/items/%d", trim), nil, http.StatusOK, &row)
+	assert.Equal(t, 0.0, row.BalanceQty)
+
+	// Audit, then the CEO, approve it.
+	as("Audit", http.MethodPost, piPath+"/audit/approve", first, http.StatusConflict, nil) // an old copy
+	as("Audit", http.MethodPost, piPath+"/audit/approve", line{"revision": 2, "comment": "Fine"}, http.StatusOK, &seen)
+	assert.Equal(t, "Pending CEO", seen.Status)
+	assert.Equal(t, []string{"E-1"}, queue("CEO"))
+	as("CEO", http.MethodPost, piPath+"/ceo/approve", line{"revision": 2}, http.StatusOK, &seen)
+	assert.Equal(t, "Approved", seen.Status)
+	actions := []string{}
+	for _, s := range seen.Steps {
+		actions = append(actions, s.Action)
+	}
+	assert.Equal(t, []string{"submit", "audit_return", "submit", "audit_approve", "ceo_approve"}, actions)
+	pis = serverList[map[string]any](t, router, issuer, "/pis/list", url.Values{"search": {"E-1"}})
+	require.Len(t, pis.Items, 1)
+	assert.Equal(t, "Approved", pis.Items[0]["status"])
+	assert.EqualValues(t, 350, pis.Items[0]["qty"])
+	assert.NotEmpty(t, pis.Items[0]["approveDate"])
+
+	// A returned PI for a booking keeps the booking, and its supplier is not
+	// asked to correct what staff entered.
+	onePath := fmt.Sprintf("/supplier-pis/%d", second.ID)
+	as("Audit", http.MethodPost, onePath+"/audit/return", line{"revision": 1, "comment": "No file"}, http.StatusOK, nil)
+	w = sapDo(t, router, asSupplier(etasiaUser, http.MethodGet, fmt.Sprintf("/supplier-portal/pi-submissions/%d", second.ID), nil), http.StatusOK)
+	assert.NotContains(t, w.Body.String(), "No file")
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &theirs))
+	assert.Equal(t, "Submitted", theirs.Status)
+	do(http.MethodPut, onePath, body("E-2", nil, onBooking), http.StatusOK, nil)
 }

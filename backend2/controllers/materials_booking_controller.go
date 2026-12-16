@@ -72,6 +72,7 @@ type materialsBookingEntry struct {
 	RejectReason     string  `json:"rejectReason"`
 	// The PI the supplier submitted for it, "" / null until then.
 	PiNumber      string     `json:"piNumber"`
+	PiStatus      string     `json:"piStatus"`
 	PiSubmittedAt *time.Time `json:"piSubmittedAt"`
 	CreatedByName string     `json:"createdByName"`
 	CreatedAt     string     `json:"createdAt"`
@@ -131,6 +132,7 @@ type materialsBookingDirectPi struct {
 	ItemID       uint       `json:"-"`
 	ID           uint       `json:"id"` // GET /supplier-pis/:id
 	PiNumber     string     `json:"piNumber"`
+	Status       string     `json:"status"`
 	SupplierID   uint       `json:"supplierId"`
 	SupplierName string     `json:"supplierName"`
 	Qty          float64    `json:"qty"`
@@ -488,7 +490,7 @@ func materialsBookingRows(db *gorm.DB, sheetIDs []uint, itemID *uint, withBookin
 func directPis(db *gorm.DB, itemIDs []uint) (map[uint][]materialsBookingDirectPi, error) {
 	var pis []materialsBookingDirectPi
 	if err := db.Table("supplier_pi_lines AS l").
-		Select(`l.item_id, spi.id, spi.pi_number, spi.supplier_id, spi.supplier_name, l.qty, l.value, spi.submitted_at`).
+		Select(`l.item_id, spi.id, spi.pi_number, spi.status, spi.supplier_id, spi.supplier_name, l.qty, l.value, spi.submitted_at`).
 		Joins("JOIN supplier_pis AS spi ON spi.id = l.supplier_pi_id AND spi.deleted_at IS NULL").
 		Where("l.material_booking_id IS NULL AND l.item_id IN ?", itemIDs).
 		Order("l.id").Scan(&pis).Error; err != nil {
@@ -496,6 +498,7 @@ func directPis(db *gorm.DB, itemIDs []uint) (map[uint][]materialsBookingDirectPi
 	}
 	out := map[uint][]materialsBookingDirectPi{}
 	for _, pi := range pis {
+		pi.Status = staffPiStatus(pi.Status)
 		out[pi.ItemID] = append(out[pi.ItemID], pi)
 	}
 	return out, nil
@@ -519,16 +522,18 @@ func attachSubmittedPis(db *gorm.DB, rows []materialsBookingRow) error {
 	var pis []struct {
 		BookingID   uint
 		PiNumber    string
+		Status      string
 		SubmittedAt *time.Time
 	}
 	if err := db.Table("supplier_pi_lines AS l").
-		Select("l.material_booking_id AS booking_id, spi.pi_number, spi.submitted_at").
+		Select("l.material_booking_id AS booking_id, spi.pi_number, spi.status, spi.submitted_at").
 		Joins("JOIN supplier_pis AS spi ON spi.id = l.supplier_pi_id").
 		Where("l.material_booking_id IN ? AND spi.status <> ?", ids, models.SupplierPIStatusDraft).
 		Scan(&pis).Error; err != nil {
 		return err
 	}
 	for _, pi := range pis {
+		byID[pi.BookingID].PiStatus = staffPiStatus(pi.Status)
 		byID[pi.BookingID].PiNumber, byID[pi.BookingID].PiSubmittedAt = pi.PiNumber, pi.SubmittedAt
 	}
 	return nil

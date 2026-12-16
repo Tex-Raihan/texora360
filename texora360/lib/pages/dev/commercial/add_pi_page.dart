@@ -17,13 +17,15 @@ import 'package:texora360/widgets/page_layout.dart';
 
 /// Enters a PI a supplier sent outside its portal, by email or from its own
 /// ERP (backend2 POST /supplier-pis). Its items are approved lines, each with
-/// the booking it is for or without any.
+/// the booking it is for or without any. With [piId] it corrects one that was
+/// returned (PUT /supplier-pis/:id).
 class AddPiPage extends StatefulWidget {
   /// The [AwaitingPi.key]s to start with.
   final List<String> lines;
+  final int? piId;
   final FetchApi? api;
 
-  const AddPiPage({super.key, this.lines = const [], this.api});
+  const AddPiPage({super.key, this.lines = const [], this.piId, this.api});
 
   @override
   State<AddPiPage> createState() => _AddPiPageState();
@@ -89,6 +91,14 @@ class _AddPiPageState extends State<AddPiPage> {
   bool _uploading = false;
   bool _sending = false;
 
+  /// Why the PI being corrected was returned.
+  String _returnReason = '';
+
+  /// Why the PI can't be corrected here.
+  String? _unavailable;
+
+  String get _title => widget.piId == null ? 'Add PI' : 'Correct PI';
+
   @override
   void initState() {
     super.initState();
@@ -112,10 +122,14 @@ class _AddPiPageState extends State<AddPiPage> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final awaiting = await _api.fetchAwaitingPis();
+      final awaiting = await _api.fetchAwaitingPis(piId: widget.piId);
+      final pi = widget.piId == null
+          ? null
+          : await _api.fetchSupplierPi(widget.piId!);
       if (!mounted) return;
       setState(() {
         _awaiting = awaiting;
+        if (pi != null) return _fill(pi);
         final picked = awaiting.where((a) => widget.lines.contains(a.key));
         if (picked.isNotEmpty) {
           _supplierId = picked.first.supplierId;
@@ -124,6 +138,59 @@ class _AddPiPageState extends State<AddPiPage> {
       });
     } catch (e) {
       if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// Starts from the returned [pi].
+  void _fill(Map<String, dynamic> pi) {
+    if (pi['canCorrect'] != true) {
+      _unavailable = 'Only a returned PI that staff entered can be corrected.';
+      return;
+    }
+    String text(Map<String, dynamic> json, String key) => '${json[key] ?? ''}';
+    String number(Object? v) {
+      final s = ((v as num?) ?? 0).toStringAsFixed(4);
+      return s.replaceFirst(RegExp(r'\.?0+$'), '');
+    }
+
+    List<Map<String, dynamic>> maps(String key) =>
+        (pi[key] as List? ?? const []).cast<Map<String, dynamic>>();
+
+    _supplierId = (pi['supplierId'] as num).toInt();
+    _returnReason = text(pi, 'returnReason');
+    _piNumber.text = text(pi, 'piNumber');
+    _terms.text = text(pi, 'terms');
+    _remarks.text = text(pi, 'remarks');
+    _source = text(pi, 'receivedVia');
+    _paymentTerm = text(pi, 'paymentTerm');
+    _piDate = DateTime.tryParse(text(pi, 'piDate'));
+    _receivedDate = DateTime.tryParse(text(pi, 'receivedDate'));
+    _validUntil = DateTime.tryParse(text(pi, 'validUntil'));
+    _deliveryDate = DateTime.tryParse(text(pi, 'deliveryDate'));
+    for (final c in maps('charges')) {
+      _charges.add(
+        _Charge()
+          ..name.text = text(c, 'name')
+          ..amount.text = number(c['amount']),
+      );
+    }
+    for (final d in maps('documents')) {
+      _documents.add((name: text(d, 'name'), url: text(d, 'url')));
+    }
+    for (final l in maps('lines')) {
+      final key = '$_supplierId-${l['itemId']}-${l['bookingId']}';
+      final item = _awaiting!.where((a) => a.key == key).firstOrNull;
+      if (item == null) {
+        // Its approval was taken back, or the caller doesn't see its sheet.
+        _unavailable = '${l['itemName']} can no longer be on a PI.';
+        return;
+      }
+      _lines.add(
+        _Line(item)
+          ..name.text = text(l, 'piItemName')
+          ..qty.text = number(l['qty'])
+          ..value.text = number(l['value']),
+      );
     }
   }
 
@@ -212,7 +279,8 @@ class _AddPiPageState extends State<AddPiPage> {
           [
             'Submit $number, total '
                 '${formatBookingMoney(_linesTotal + _chargesTotal, _currency)}? '
-                'It cannot be changed afterwards.',
+                'It goes to Audit, then to the CEO, and can only be changed '
+                'if one of them returns it.',
             if (over.isNotEmpty)
               'Over the approved price or the qty awaited: ${over.join(', ')}.',
             if (_documents.isEmpty) 'No PI file is attached.',
@@ -235,7 +303,7 @@ class _AddPiPageState extends State<AddPiPage> {
         d == null ? '' : d.toIso8601String().substring(0, 10);
     setState(() => _sending = true);
     try {
-      await _api.createSupplierPi({
+      final body = {
         'supplierId': _supplierId,
         'piNumber': number,
         'receivedVia': _source,
@@ -263,7 +331,10 @@ class _AddPiPageState extends State<AddPiPage> {
               'value': l.piValue,
             },
         ],
-      });
+      };
+      widget.piId == null
+          ? await _api.createSupplierPi(body)
+          : await _api.updateSupplierPi(widget.piId!, body);
       if (!mounted) return;
       _message('$number submitted');
       context.go('/dev/pi-management');
@@ -290,7 +361,21 @@ class _AddPiPageState extends State<AddPiPage> {
             const SizedBox(height: 12),
             if (_awaiting == null)
               BookingLoadState(error: _error, onRetry: _load)
+            else if (_unavailable != null)
+              Text(_unavailable!)
             else ...[
+              if (_returnReason.isNotEmpty) ...[
+                BookingCard(
+                  title: 'Returned',
+                  child: Text(
+                    _returnReason,
+                    style: AppTextStyles.tableData.copyWith(
+                      color: const Color(0xFFB42318),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               _detailsCard(),
               const SizedBox(height: 12),
               _itemsCard(),
@@ -311,12 +396,12 @@ class _AddPiPageState extends State<AddPiPage> {
     spacing: 12,
     runSpacing: 10,
     children: [
-      const Column(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          HeaderTitle(title: 'Add PI'),
-          Breadcrumb(crumbs: ['Dashboard', 'PI Management', 'Add PI']),
+          HeaderTitle(title: _title),
+          Breadcrumb(crumbs: ['Dashboard', 'PI Management', _title]),
         ],
       ),
       Wrap(
@@ -325,7 +410,11 @@ class _AddPiPageState extends State<AddPiPage> {
         children: [
           PrimaryButton(
             label: _sending ? 'Submitting...' : 'Submit PI',
-            onPressed: _sending || _uploading || _awaiting == null
+            onPressed:
+                _sending ||
+                    _uploading ||
+                    _awaiting == null ||
+                    _unavailable != null
                 ? null
                 : _submit,
             height: 36,
@@ -364,7 +453,10 @@ class _AddPiPageState extends State<AddPiPage> {
               label: 'Supplier:',
               value: suppliers[_supplierId] ?? '',
               placeholder: 'Select supplier',
-              options: suppliers.values.toList(),
+              // A correction stays with its supplier.
+              options: widget.piId != null
+                  ? [?suppliers[_supplierId]]
+                  : suppliers.values.toList(),
               onSelected: (label) {
                 final id = suppliers.entries
                     .firstWhere((e) => e.value == label)

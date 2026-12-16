@@ -167,12 +167,21 @@ class _CreateBookingPageState extends State<CreateBookingPage> {
                         children: [
                           for (final pi in item.directPis)
                             TextButton(
-                              onPressed: () =>
-                                  showSupplierPiDialog(context, _api, pi.id),
+                              onPressed: () async {
+                                if (await showSupplierPiDialog(
+                                      context,
+                                      _api,
+                                      pi.id,
+                                    ) &&
+                                    mounted) {
+                                  _load();
+                                }
+                              },
                               child: Text(
                                 '${pi.piNumber} · ${pi.supplierName} · '
                                 '${formatBookingQty(pi.qty)} ${item.unit} · '
-                                '${formatBookingMoney(pi.value, item.currency)}',
+                                '${formatBookingMoney(pi.value, item.currency)} · '
+                                '${pi.status}',
                               ),
                             ),
                         ],

@@ -75,6 +75,11 @@ var templatePermissionKeys = map[string]string{
 	"po_ceo_approve":   PermPoCeoApprove,
 	"po_ceo_reject":    PermPoCeoReject,
 
+	"pi_audit_approve": PermPiAuditApprove,
+	"pi_audit_return":  PermPiAuditReturn,
+	"pi_ceo_approve":   PermPiCeoApprove,
+	"pi_ceo_return":    PermPiCeoReturn,
+
 	"pq_audit_approve":   PermQuotationAuditApprove,
 	"pq_audit_send_back": PermQuotationAuditSendBack,
 	"pq_ceo_approve":     PermQuotationCeoApprove,
@@ -82,7 +87,7 @@ var templatePermissionKeys = map[string]string{
 }
 
 // bypassExcludedCodes are the template codes PermissionBypassRole does not
-// get automatically: the cost sheet and bid quotation approval codes, whose keys are never
+// get automatically: the cost sheet, bid quotation, PO and PI approval codes, whose keys are never
 // granted to ADMIN by default, so the app would otherwise show it Approve /
 // Send Back buttons the server then rejects. ADMIN holds one of these only
 // when its own stored Permissions switch it on — same as any other role.
@@ -94,6 +99,8 @@ var bypassExcludedCodes = map[string]bool{
 	"pq_ceo_approve": true, "pq_ceo_send_back": true,
 	"po_audit_approve": true, "po_audit_reject": true,
 	"po_ceo_approve": true, "po_ceo_reject": true,
+	"pi_audit_approve": true, "pi_audit_return": true,
+	"pi_ceo_approve": true, "pi_ceo_return": true,
 }
 
 // SyncRoleDefinition makes role.Permissions complete and consistent, inside

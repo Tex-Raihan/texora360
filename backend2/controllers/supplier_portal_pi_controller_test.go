@@ -38,14 +38,14 @@ type portalPiJSON struct {
 
 func TestSupplierPortalPis(t *testing.T) {
 	router, issuer, _, event, asSupplier := portalBidSetup(t)
-	require.NoError(t, config.DB.AutoMigrate(&models.Uploader{}))
+	require.NoError(t, config.DB.AutoMigrate(&models.Uploader{}, &models.FabricReview{}, &models.TrimsReview{}))
 	portal := router.Group("/supplier-portal")
 	portal.Use(authz.StrictAuthMiddleware(issuer), authz.RequireRole(rbac.RoleSupplier))
 	controllers.MountPortalPis(portal)
 	controllers.MountPortalMaterialBookings(portal)
 	staff := router.Group("")
 	staff.Use(authz.AuthMiddleware(issuer), authz.DenyRole(rbac.RoleSupplier))
-	staff.GET("/supplier-pis/:id", controllers.GetSupplierPi)
+	controllers.MountStaffPis(staff)
 
 	var item models.Item
 	require.NoError(t, config.DB.Where("usn = ?", "F1-AAAA").First(&item).Error)
@@ -186,12 +186,14 @@ func TestSupplierPortalPis(t *testing.T) {
 	}
 	pis := serverList[record](t, router, issuer, "/pis/list", url.Values{"sort": {"usn"}})
 	assert.ElementsMatch(t, []record{
-		{"PI-100", "F1-AAAA", 6, 9, "submitted", sent.ID},
-		{"PI-100", "T1-BBBB", 4, 6, "submitted", sent.ID},
+		{"PI-100", "F1-AAAA", 6, 9, "Pending Audit", sent.ID},
+		{"PI-100", "T1-BBBB", 4, 6, "Pending Audit", sent.ID},
 	}, pis.Items)
 	w := sapDo(t, router, authedRequest(issuer, 9, "Merchandiser", http.MethodGet, staffGet, nil), http.StatusOK)
 	var seen portalPiJSON
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &seen))
+	assert.Equal(t, "Pending Audit", seen.Status)
+	seen.Status = sent.Status
 	assert.Equal(t, sent, seen)
 
 	// Another supplier's same number on the same item can't be recorded; the
@@ -209,4 +211,42 @@ func TestSupplierPortalPis(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &left))
 	require.Len(t, left, 1)
 	assert.Equal(t, "BKN-1004", left[0]["bookingNo"])
+
+	// Audit passes it on, the CEO returns it with a reason.
+	decide := func(role, decision string, revision int, comment string, status int) {
+		t.Helper()
+		sapDo(t, router, authedRequest(issuer, 9, role, http.MethodPost, staffGet+"/"+decision,
+			line{"revision": revision, "comment": comment}), status)
+	}
+	decide("Audit", "audit/approve", 1, "internal", http.StatusOK)
+	assert.Equal(t, "Submitted", statuses()["BKN-1001"], "its supplier is not told of the stages")
+	send(http.MethodPut, path(draft.ID), body("PI-100", true, nil, full(first)), http.StatusConflict)
+	decide("CEO", "ceo/return", 1, "Wrong bank", http.StatusOK)
+	assert.Equal(t, "Returned", statuses()["BKN-1001"])
+	returned := func() map[string]any {
+		t.Helper()
+		w := sapDo(t, router, asSupplier(etasiaUser, http.MethodGet, "/supplier-portal/pi-submissions"+path(draft.ID), nil), http.StatusOK)
+		var pi map[string]any
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &pi))
+		return pi
+	}()
+	assert.Equal(t, "Wrong bank", returned["returnReason"])
+	assert.NotContains(t, returned, "steps", "the approvers' names and comments are the staff's")
+
+	// The supplier works on it, then sends it again: without the third
+	// booking, which is free again, and under a new number.
+	saved := send(http.MethodPut, path(draft.ID), body("PI-100A", false, nil, full(first), full(second)), http.StatusOK)
+	assert.Equal(t, "Returned", saved.Status)
+	decide("Audit", "audit/approve", 1, "", http.StatusConflict)
+	again := send(http.MethodPut, path(draft.ID), body("PI-100A", true, map[string]any{
+		"documents": []line{{"name": "pi.pdf", "url": upload.FilePath}}}, full(first), full(second)), http.StatusOK)
+	assert.Equal(t, "Submitted", again.Status)
+	assert.Equal(t, "Pending PI", statuses()["BKN-1003"])
+	pis = serverList[record](t, router, issuer, "/pis/list", url.Values{})
+	assert.Equal(t, []record{{"PI-100A", "F1-AAAA", 8, 12, "Pending Audit", sent.ID}}, pis.Items)
+	decide("Audit", "audit/approve", 1, "", http.StatusConflict) // not what Audit saw
+	decide("Audit", "audit/approve", 2, "", http.StatusOK)
+	decide("CEO", "ceo/approve", 2, "", http.StatusOK)
+	assert.Equal(t, "Approved", statuses()["BKN-1001"])
+	send(http.MethodPut, path(draft.ID), body("PI-100A", true, nil, full(first)), http.StatusConflict)
 }
