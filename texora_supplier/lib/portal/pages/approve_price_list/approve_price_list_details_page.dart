@@ -6,7 +6,7 @@ import 'package:texora360/theme/app_colors.dart';
 import 'package:texora360/utility/responsive.dart';
 import 'package:texora360/widgets/breadcrumb.dart';
 import 'package:texora360/widgets/icon_widgets.dart';
-import 'package:texora_supplier/portal/pages/booking_list/booking_list_page.dart';
+import 'package:texora_supplier/portal/models/booking_row_model.dart';
 import 'package:texora_supplier/portal/supplier_portal_layout.dart';
 import 'package:texora_supplier/supplier_paths.dart';
 

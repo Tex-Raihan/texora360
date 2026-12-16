@@ -11,7 +11,7 @@ import 'package:texora_supplier/portal/data/mock_active_bids.dart';
 import 'package:texora_supplier/portal/data/mock_bid_details.dart';
 import 'package:texora_supplier/portal/data/mock_bookings.dart';
 import 'package:texora_supplier/portal/data/mock_waiting_bids.dart';
-import 'package:texora_supplier/portal/pages/booking_list/booking_list_page.dart';
+import 'package:texora_supplier/portal/models/booking_row_model.dart';
 import 'package:texora_supplier/supplier_paths.dart';
 
 // "Item and Bidding Information" popup, opened from the PO and PI pages.

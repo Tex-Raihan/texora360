@@ -51,6 +51,9 @@ class MaterialsBookingEntry {
   final String deliveryLocation;
   final String deliveryDate;
   final String status;
+
+  /// Why the supplier rejected it.
+  final String rejectReason;
   final String createdByName;
   final String createdAt;
 
@@ -66,6 +69,7 @@ class MaterialsBookingEntry {
     required this.deliveryLocation,
     required this.deliveryDate,
     required this.status,
+    required this.rejectReason,
     required this.createdByName,
     required this.createdAt,
   });
@@ -83,6 +87,7 @@ class MaterialsBookingEntry {
         deliveryLocation: _text(json['deliveryLocation']),
         deliveryDate: _text(json['deliveryDate']),
         status: _text(json['status']),
+        rejectReason: _text(json['rejectReason']),
         createdByName: _text(json['createdByName']),
         createdAt: _text(json['createdAt']),
       );

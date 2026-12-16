@@ -203,6 +203,8 @@ const (
 	portalNoticeAccount  = "account_approved"
 	// A Business Configuration change the CEO approved or someone rejected.
 	portalNoticeBusinessChange = "business_config_change"
+	// A booking the merchandiser made with the supplier.
+	portalNoticeBooking = "material_booking"
 )
 
 // portalNotification is one row of the Notifications panel. EventID is the
@@ -365,6 +367,25 @@ func myNotifications(db *gorm.DB, supplierID uint) ([]portalNotification, error)
 			Message: fmt.Sprintf("%s at %s %s for %s %s was approved (%s).",
 				item, a.Currency, noticePrice(a.UnitPrice), noticeQty(a.TotalQty), a.Unit, a.QuotationID),
 			CreatedAt: *a.ApprovedAt, EventID: a.EventID,
+		})
+	}
+
+	// Bookings made with the supplier.
+	var bookings []models.MaterialBooking
+	if err := db.Where("supplier_id = ?", supplierID).Order("created_at DESC").
+		Limit(maxPortalNotifications).Find(&bookings).Error; err != nil {
+		return nil, err
+	}
+	for _, b := range bookings {
+		message := fmt.Sprintf("%s: %s %s was booked with you.", b.BookingNo, noticeQty(b.Qty), b.Unit)
+		if b.Status == models.MaterialBookingStatusWaitingSupplier {
+			message += " Please confirm or reject it."
+		}
+		out = append(out, portalNotification{
+			ID: fmt.Sprintf("booking-%d", b.ID), Type: portalNoticeBooking,
+			Title:     "New booking.",
+			Message:   message,
+			CreatedAt: b.CreatedAt,
 		})
 	}
 

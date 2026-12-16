@@ -1746,6 +1746,35 @@ class FetchApi {
     return _decodeOrThrow(response) as Map<String, dynamic>;
   }
 
+  /// The signed-in supplier's material bookings on listquery.
+  static const myMaterialBookingsPath = '/supplier-portal/material-bookings';
+
+  /// GET /supplier-portal/material-bookings/:id.
+  Future<Map<String, dynamic>> fetchMyMaterialBooking(int id) async {
+    final response = await _authorizedRequest(
+      'GET',
+      apiUri('$myMaterialBookingsPath/$id'),
+    );
+    return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
+  /// POST /supplier-portal/material-bookings/:id/confirm, or /reject when a
+  /// [rejectReason] is given. Returns the booking as it stands afterwards.
+  Future<Map<String, dynamic>> answerMyMaterialBooking(
+    int id, {
+    String? rejectReason,
+  }) async {
+    final response = await _authorizedRequest(
+      'POST',
+      apiUri(
+        '$myMaterialBookingsPath/$id/${rejectReason == null ? 'confirm' : 'reject'}',
+      ),
+      headers: _jsonHeaders,
+      body: jsonEncode({'reason': ?rejectReason?.trim()}),
+    );
+    return _decodeOrThrow(response) as Map<String, dynamic>;
+  }
+
   /// PUT /supplier-portal/bids/:id/offer — joins a live bid for the first
   /// time, or replaces the signed-in supplier's existing unit price.
   Future<Map<String, dynamic>> putMyBidOffer(

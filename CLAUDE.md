@@ -94,7 +94,9 @@ this one; do not mix them.
 To have lines to book on the Materials Booking page, run
 `.local/seed_booking_demo.sql` the same way after the two above (local file, not
 in git). It approves the demo POs, consumption and supplier prices, and deletes
-every local booking first.
+every local booking first. It also approves the test supplier login's company and gives
+it two items (the zipper and the woven label), so a booking made for them can be
+confirmed or rejected in the supplier app's Order List.
 
 ## Checks
 

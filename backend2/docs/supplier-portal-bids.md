@@ -212,8 +212,8 @@ Same access rules as the bids: an approved supplier only.
 ```
 
 - Built from what happened to the supplier: bid invitations, approved prices
-  and its account's approval; newest first, at most 30. Bookings / PI / LC
-  notifications come with those modules.
+  its account's approval and bookings (`material_booking`); newest first, at
+  most 30. PI / LC notifications come with those modules.
 - A notification is unread until "Mark all read" is pressed after it
   happened (kept per login in `comment_reads`, entity type
   `supplier_notifications`). Open the bid from `eventId` when it is not 0.
@@ -228,3 +228,24 @@ Same access rules as the bids: an approved supplier only.
 | `mockNotifications` (`NotificationItem`) | `GET /notifications` `items[]`: `id`, `title`, `message`, `createdAt`, `isRead` |
 | `SupplierNotificationsProvider.markAllRead` | `POST /notifications/read` |
 | Header title ("Etasia Interlinings Ltd.") | `supplierName` |
+
+## Material bookings
+
+The bookings the merchandiser made with the supplier (Materials Booking in the
+staff app). A supplier reaches only its own; another supplier's is a 404.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/supplier-portal/material-bookings/list` | listquery list, with `/values` and `/export` |
+| GET | `/supplier-portal/material-bookings/:id` | one booking |
+| POST | `/supplier-portal/material-bookings/:id/confirm` | accepts it |
+| POST | `/supplier-portal/material-bookings/:id/reject` | `{"reason": "..."}`, required, at most 500 characters |
+
+- `status` is `Waiting for Confirmation`, `Confirmed` or `Rejected`. Only a
+  waiting booking can be answered, once: a second answer is a 409
+  `already_answered`.
+- A rejected booking's qty goes back to the line's balance, and the
+  merchandiser sees the reason on Create Booking.
+- `/supplier-portal/bookings/list` is older and different: it lists the
+  supplier's approved prices, not these bookings. The dashboard's
+  `bookingsToAction` and `awaiting_booking` do not read bookings yet.

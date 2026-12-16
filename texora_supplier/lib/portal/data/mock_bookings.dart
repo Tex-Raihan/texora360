@@ -1,7 +1,7 @@
-import 'package:texora_supplier/portal/pages/booking_list/booking_list_page.dart';
+import 'package:texora_supplier/portal/models/booking_row_model.dart';
 
 // Mock bookings. The Order (Booking) List and its details page read real
-// rows from /supplier-portal/bookings/list; these remain only for screens
+// rows from /supplier-portal/material-bookings; these remain only for screens
 // that are still mock-driven (PO List, PI pages, the "Item and Bidding
 // Information" popup) until they are wired to the backend too.
 

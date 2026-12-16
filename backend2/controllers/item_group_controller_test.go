@@ -40,7 +40,7 @@ func setupSourcingRouter(t *testing.T) (*gin.Engine, *authn.TokenIssuer) {
 		&models.BiddingOfferPrice{}, &models.BiddingEventLog{}, &models.BiddingInvite{}, &models.CommentRead{}, &models.Activity{},
 		&models.BiddingInviteMessage{}, &models.BiddingEventDocument{}, &models.ItemQuery{},
 		&models.Supplier{}, &models.SupplierBusinessConfig{}, &models.SupplierBusinessConfigChange{}, &models.PriceQuotation{},
-		&models.PI{}, &models.BidQuotation{}, &models.BidQuotationAward{}, &models.BidQuotationStep{}, &models.User{})...)
+		&models.PI{}, &models.BidQuotation{}, &models.BidQuotationAward{}, &models.BidQuotationStep{}, &models.MaterialBooking{}, &models.User{})...)
 	config.DB = gdb
 	ctx := context.Background()
 	require.NoError(t, rbac.Seed(ctx, gdb))

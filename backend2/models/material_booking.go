@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -54,6 +55,11 @@ type MaterialBooking struct {
 	// DeliveryDate is YYYY-MM-DD, or "" when not given.
 	DeliveryDate string `json:"deliveryDate" gorm:"size:10"`
 	Remarks      string `json:"remarks" gorm:"type:text" validate:"max=2000"`
+
+	// RespondedAt is when the supplier confirmed or rejected the booking,
+	// RejectReason why it rejected it.
+	RespondedAt  *time.Time `json:"respondedAt"`
+	RejectReason string     `json:"rejectReason" gorm:"type:text"`
 }
 
 func (MaterialBooking) TableName() string { return "material_bookings" }

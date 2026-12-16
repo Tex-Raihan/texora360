@@ -67,6 +67,7 @@ type materialsBookingEntry struct {
 	TransportMode    string  `json:"transportMode"`
 	DeliveryDate     string  `json:"deliveryDate"`
 	Status           string  `json:"status"`
+	RejectReason     string  `json:"rejectReason"`
 	CreatedByName    string  `json:"createdByName"`
 	CreatedAt        string  `json:"createdAt"`
 }
@@ -562,6 +563,9 @@ func applyBookings(row *materialsBookingRow, bookings []models.MaterialBooking, 
 		if b.CreatedAt.After(last) {
 			last = b.CreatedAt
 		}
+		if b.RespondedAt != nil && b.RespondedAt.After(last) {
+			last = *b.RespondedAt
+		}
 		if withBookings {
 			row.Bookings = append(row.Bookings, toMaterialsBookingEntry(b))
 		}
@@ -595,7 +599,7 @@ func toMaterialsBookingEntry(b models.MaterialBooking) materialsBookingEntry {
 		Qty: b.Qty, UnitPrice: b.UnitPrice, Value: b.Value, Currency: b.Currency, Unit: b.Unit,
 		PaymentTerm: b.PaymentTerm, DeliveryLocation: b.DeliveryLocation, PartialDelivery: b.PartialDelivery,
 		TransportMode: b.TransportMode, DeliveryDate: b.DeliveryDate, Status: b.Status,
-		CreatedByName: b.CreatedByName, CreatedAt: b.CreatedAt.Format(time.RFC3339),
+		RejectReason: b.RejectReason, CreatedByName: b.CreatedByName, CreatedAt: b.CreatedAt.Format(time.RFC3339),
 	}
 }
 

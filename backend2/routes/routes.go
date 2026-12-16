@@ -85,6 +85,8 @@ func RegisterRoutes(router *gin.Engine, db *gorm.DB) {
 		// Bidding — the bid lists: controllers/supplier_portal_bids_controller.go.
 		// Server-side filtered bid lists: <list>/list, /values, /export.
 		controllers.MountPortalServerLists(portal)
+		// The merchandiser's bookings with the supplier, to confirm or reject.
+		controllers.MountPortalMaterialBookings(portal)
 		portal.GET("/bids/waiting", controllers.GetMyWaitingBids)
 		portal.GET("/bids/opted-out", controllers.GetMyOptedOutBids)
 		portal.GET("/bids/active", controllers.GetMyActiveBids)

@@ -9,16 +9,17 @@ import 'package:texora360/widgets/search_widget.dart';
 import 'package:texora360/widgets/selecting_and_copying_text.dart';
 import 'package:texora360/widgets/universal_table_widget.dart';
 import 'package:texora360/services/fetchapi.dart';
-// import 'package:texora360/widgets/server_table/server_list.dart';
+import 'package:texora360/widgets/server_table/server_list.dart';
+import 'package:texora_supplier/portal/models/supplier_booking_model.dart';
+import 'package:texora_supplier/portal/pages/booking_list/supplier_booking_widgets.dart';
 import 'package:texora_supplier/portal/supplier_portal_layout.dart';
 import 'package:texora_supplier/supplier_paths.dart';
 
-// Mock rows still used by the PO List / PI pages.
-import 'package:texora_supplier/portal/data/mock_bookings.dart';
-
-/// Booking List: the signed-in supplier's approved bid allocations.
+/// Order List: the bookings the merchandiser made with the signed-in supplier.
 class BookingListPage extends StatefulWidget {
-  const BookingListPage({super.key});
+  const BookingListPage({super.key, this.api});
+
+  final FetchApi? api;
 
   @override
   State<BookingListPage> createState() => _BookingListPageState();
@@ -27,28 +28,24 @@ class BookingListPage extends StatefulWidget {
 class _BookingListPageState extends State<BookingListPage> {
   static const _pageSize = 20;
 
-  final FetchApi _api = FetchApi();
+  late final FetchApi _api = widget.api ?? FetchApi();
   final _searchController = TextEditingController();
-  // late final ServerListSource<BookingRow> _source = ServerListSource.fetchApi(
-  //   _api,
-  //   '/supplier-portal/bookings/list',
-  //   BookingRow.fromJson,
-  // );
+  late final _source = ServerListSource<SupplierBooking>.fetchApi(
+    _api,
+    '${FetchApi.myMaterialBookingsPath}/list',
+    SupplierBooking.fromJson,
+  );
   String _query = '';
 
   @override
   void dispose() {
     _searchController.dispose();
-    _api.close();
+    if (widget.api == null) _api.close();
     super.dispose();
   }
 
-  void _openBooking(BookingRow row) {
-    context.go(
-      '${SupplierPaths.bookingDetails}'
-      '?id=${Uri.encodeQueryComponent(row.bookingId)}',
-    );
-  }
+  void _openBooking(SupplierBooking row) =>
+      context.go('${SupplierPaths.bookingDetails}?id=${row.id}');
 
   @override
   Widget build(BuildContext context) {
@@ -100,18 +97,19 @@ class _BookingListPageState extends State<BookingListPage> {
                         child: SizedBox(
                           width: tableWidth,
                           height: constraints.maxHeight,
-                          child: UniversalTableWidget<BookingRow>(
+                          child: UniversalTableWidget<SupplierBooking>(
                             pageKey: 'supplier_booking_list',
-                            rows: bookingMockData,
+                            rows: const [],
                             rowHeight: 44,
                             headerHeight: 44,
                             autoRowHeight: true,
                             pinHeader: true,
                             onRowTap: _openBooking,
                             columns: _columns(),
-                            // server: _source,
-                            // serverSearch: _query,
-                            // serverPageSize: _pageSize,
+                            server: _source,
+                            serverSearch: _query,
+                            serverPageSize: _pageSize,
+                            emptyText: 'No bookings yet',
                             exportName: 'Bookings',
                             onClearAllFilters: () => setState(() {
                               _query = '';
@@ -194,7 +192,7 @@ class _BookingListPageState extends State<BookingListPage> {
     );
   }
 
-  List<UniversalListColumn<BookingRow>> _columns() {
+  List<UniversalListColumn<SupplierBooking>> _columns() {
     Widget link(BuildContext context, String text) => Text(
       text,
       maxLines: 1,
@@ -206,208 +204,78 @@ class _BookingListPageState extends State<BookingListPage> {
     );
 
     return [
-      UniversalListColumn<BookingRow>.serial(flex: 50),
-      UniversalListColumn<BookingRow>(
+      UniversalListColumn<SupplierBooking>.serial(flex: 50),
+      UniversalListColumn<SupplierBooking>(
         label: 'Booking ID',
         flex: 130,
-        filterKey: 'bookingId',
-        valueOf: (r) => r.bookingId,
-        cellBuilder: (context, r) => link(context, r.bookingId),
+        filterKey: 'bookingNo',
+        valueOf: (r) => r.bookingNo,
+        cellBuilder: (context, r) => link(context, r.bookingNo),
       ),
-      UniversalListColumn<BookingRow>(
+      UniversalListColumn<SupplierBooking>(
         label: 'Reference Bid ID',
         flex: 140,
         filterKey: 'bidId',
         valueOf: (r) => r.bidId,
-        cellBuilder: (context, r) => link(context, r.bidId),
       ),
-      UniversalListColumn<BookingRow>(
+      UniversalListColumn<SupplierBooking>(
         label: 'Buyer',
         flex: 140,
         filterKey: 'buyer',
         textCursor: true,
         valueOf: (r) => r.buyer,
       ),
-      UniversalListColumn<BookingRow>(
+      UniversalListColumn<SupplierBooking>(
+        label: 'Item Name',
+        flex: 180,
+        filterKey: 'itemName',
+        textCursor: true,
+        valueOf: (r) => r.itemName,
+      ),
+      UniversalListColumn<SupplierBooking>(
         label: 'Factory',
         flex: 120,
         filterKey: 'factory',
         textCursor: true,
         valueOf: (r) => r.factory,
       ),
-      UniversalListColumn<BookingRow>(
+      UniversalListColumn<SupplierBooking>(
         label: 'Booking Date',
         flex: 130,
-        filterKey: 'bookingDate',
+        filterKey: 'bookedAt',
         textCursor: true,
-        valueOf: (r) => _formatDate(r.bookingDate),
-        cellBuilder: (context, r) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _formatDate(r.bookingDate),
-              style: Responsive.tableRowText(
-                context,
-                AppTextStyles.tableData,
-              ).copyWith(height: 1.0),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              _formatTime(r.bookingDate),
-              style: AppTextStyles.subText.copyWith(
-                fontSize: 9,
-                height: 1.0,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
+        valueOf: (r) => SupplierBooking.formatDate(r.bookedAt),
       ),
-      UniversalListColumn<BookingRow>(
+      UniversalListColumn<SupplierBooking>(
         label: 'Booking QTY',
         flex: 130,
-        filterKey: 'quantity',
+        filterKey: 'qty',
         textCursor: true,
-        valueOf: (r) => '${_commas(r.quantity)} PCs',
+        valueOf: (r) => r.qtyText,
       ),
-      UniversalListColumn<BookingRow>(
+      UniversalListColumn<SupplierBooking>(
         label: 'Delivery Date',
         flex: 130,
-        filterKey: 'requiredDate',
+        filterKey: 'deliveryDate',
         textCursor: true,
-        valueOf: (r) => _formatDate(r.requiredDate),
+        valueOf: (r) => SupplierBooking.formatDate(r.deliveryDate),
       ),
-      UniversalListColumn<BookingRow>(
-        label: 'Action',
-        flex: 100,
+      UniversalListColumn<SupplierBooking>(
+        label: 'Status',
+        flex: 170,
         filterKey: 'status',
-        textAlign: TextAlign.center,
-        headerAlign: TextAlign.left,
-        valueOf: (r) => r.approved ? 'Approved' : '-',
-        cellBuilder: (context, r) => r.approved
-            ? Container(
-                width: 24,
-                height: 24,
-                decoration: const BoxDecoration(
-                  color: AppColors.statusGoodText,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.check, size: 16, color: Colors.white),
-              )
-            : Text(
-                '-',
-                style: Responsive.tableRowText(
-                  context,
-                  AppTextStyles.tableData,
-                ),
+        valueOf: (r) => r.status,
+        cellBuilder: (context, r) => Text(
+          r.status,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Responsive.tableRowText(context, AppTextStyles.tableData)
+              .copyWith(
+                color: supplierBookingStatusColor(r.status),
+                fontWeight: FontWeight.w500,
               ),
+        ),
       ),
     ];
   }
-}
-
-// ─── Model ───
-
-class BookingRow {
-  const BookingRow({
-    required this.sl,
-    required this.bookingId,
-    required this.bidId,
-    required this.buyer,
-    required this.category,
-    required this.itemName,
-    required this.factory,
-    required this.bookingDate,
-    required this.quantity,
-    this.unit = '',
-    required this.requiredDate,
-    required this.approved,
-    required this.style,
-    required this.garmentPo,
-    required this.unitPrice,
-    this.paymentTerm = 'LC 90 days',
-    this.partialDelivery = 'Not allowed',
-    this.transportMode = 'By Sea',
-  });
-
-  final int sl;
-  final String bookingId;
-  final String bidId;
-  final String buyer;
-  final String category;
-  final String itemName;
-  final String factory;
-  final DateTime bookingDate;
-  final double quantity;
-  final String unit;
-  final DateTime? requiredDate;
-  final bool approved;
-  final String style;
-  final String garmentPo;
-  final double unitPrice;
-  final String paymentTerm;
-  final String partialDelivery;
-  final String transportMode;
-
-  factory BookingRow.fromJson(Map<String, dynamic> json) {
-    DateTime parseDate(Object? value, String field) {
-      final date = value is String ? DateTime.tryParse(value) : null;
-      if (date == null) throw FormatException('Booking has invalid $field');
-      return date;
-    }
-
-    DateTime? parseOptionalDate(Object? value) =>
-        value is String ? DateTime.tryParse(value) : null;
-
-    return BookingRow(
-      sl: 0,
-      bookingId: json['bookingId'] as String,
-      bidId: json['bidId'] as String? ?? '',
-      buyer: json['buyer'] as String? ?? '',
-      category: json['category'] as String? ?? '',
-      itemName: json['itemName'] as String? ?? '',
-      factory: json['factory'] as String? ?? '',
-      bookingDate: parseDate(json['bookingDate'], 'bookingDate'),
-      quantity: (json['quantity'] as num).toDouble(),
-      unit: json['unit'] as String? ?? '',
-      requiredDate: parseOptionalDate(json['requiredDate']),
-      approved: json['approved'] as bool? ?? false,
-      style: json['style'] as String? ?? '',
-      garmentPo: json['garmentPo'] as String? ?? '',
-      unitPrice: (json['unitPrice'] as num?)?.toDouble() ?? 0,
-    );
-  }
-}
-
-// ─── Formatting (no intl dependency) ───
-
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _formatDate(DateTime? d) => d == null
-    ? '—'
-    : '${d.day.toString().padLeft(2, '0')} ${_months[d.month - 1]} ${d.year}';
-
-String _formatTime(DateTime d) {
-  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-  final m = d.minute.toString().padLeft(2, '0');
-  return '${h.toString().padLeft(2, '0')}:$m ${d.hour < 12 ? 'AM' : 'PM'}';
-}
-
-String _commas(double n) {
-  final raw = n == n.roundToDouble() ? n.toInt().toString() : n.toString();
-  return raw.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
 }

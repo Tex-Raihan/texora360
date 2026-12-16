@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:texora360/theme/app_colors.dart';
 import 'package:texora360/theme/app_text_styles.dart';
 import 'package:texora360/utility/responsive.dart';
+import 'package:texora_supplier/portal/models/supplier_booking_model.dart';
 
 // Supplier-portal copies of the merchandiser booking widgets.
 // Same idea (stepper, form grid, label + value), sized to the supplier Figma.
@@ -324,3 +325,11 @@ class SupplierInfoField extends StatelessWidget {
     );
   }
 }
+
+// ─── Booking status ───
+
+Color supplierBookingStatusColor(String status) => switch (status) {
+  SupplierBooking.confirmed => const Color(0xFF0F766E),
+  SupplierBooking.rejected => const Color(0xFFDC2626),
+  _ => const Color(0xFFD97706),
+};

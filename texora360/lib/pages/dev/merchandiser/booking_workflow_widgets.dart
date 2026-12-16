@@ -589,7 +589,7 @@ Color bookingStatusColor(String status) => switch (status) {
   _ => const Color(0xFF0F766E),
 };
 
-/// A status with its dot, and its date underneath.
+/// A status with its dot, and its date (or reject reason) underneath.
 class BookingStatusCell extends StatelessWidget {
   final String status;
   final String date;
@@ -1190,8 +1190,13 @@ class BookingEntriesTable extends StatelessWidget {
                 label: 'Status',
                 flex: _flex[8],
                 valueOf: (b) => b.statusLabel,
-                cellBuilder: (context, b) =>
-                    BookingStatusCell(status: b.statusLabel),
+                cellBuilder: (context, b) => Tooltip(
+                  message: b.rejectReason,
+                  child: BookingStatusCell(
+                    status: b.statusLabel,
+                    date: b.rejectReason,
+                  ),
+                ),
               ),
             ],
           ),
